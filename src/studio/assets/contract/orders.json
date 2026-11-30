@@ -1,0 +1,78 @@
+{
+  "record_valid": [
+    {
+      "name": "单服务待付",
+      "json": "{\"order_id\":\"PAY202612010900001234567890\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":9900,\"currency\":\"CNY\"},\"status\":\"created\",\"payment_status\":\"created\",\"channel\":\"wechat\"}",
+      "expect": {
+        "status": "created",
+        "amount_cents": 9900
+      }
+    },
+    {
+      "name": "组合已付",
+      "json": "{\"order_id\":\"PAY202612010900001234567891\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"bundle-ai-programming-vip\",\"amount\":{\"amount\":99900,\"currency\":\"CNY\"},\"status\":\"settled\",\"payment_status\":\"succeeded\",\"channel\":\"wechat\",\"channel_txn_id\":\"4200002026120100012345678901\"}",
+      "expect": {
+        "status": "settled",
+        "amount_cents": 99900
+      }
+    },
+    {
+      "name": "退款",
+      "json": "{\"order_id\":\"PAY202612010900001234567892\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":9900,\"currency\":\"CNY\"},\"status\":\"settled\",\"payment_status\":\"refunded\",\"channel\":\"wechat\",\"channel_txn_id\":\"4200002026120100012345678902\"}",
+      "expect": {
+        "status": "settled",
+        "amount_cents": 9900
+      }
+    },
+    {
+      "name": "升级服务",
+      "json": "{\"order_id\":\"PAY202612010900001234567893\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"service-vip-upgrade\",\"amount\":{\"amount\":90000,\"currency\":\"CNY\"},\"status\":\"settled\",\"payment_status\":\"succeeded\",\"channel\":\"wechat\",\"channel_txn_id\":\"4200002026120100012345678903\"}",
+      "expect": {
+        "status": "settled",
+        "amount_cents": 90000
+      }
+    }
+  ],
+  "record_invalid": [
+    {
+      "json": "{\"order_id\":\"PAY1\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":99.99,\"currency\":\"CNY\"},\"status\":\"created\"}",
+      "reason": "小数金额静默截断应拒绝，金额必须是整数分"
+    },
+    {
+      "json": "{\"order_id\":\"PAY1\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":\"100\",\"currency\":\"CNY\"},\"status\":\"created\"}",
+      "reason": "字符串金额应拒绝"
+    },
+    {
+      "json": "{\"order_id\":\"PAY1\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":9900},\"status\":\"created\"}",
+      "reason": "非零金额必须携带币种"
+    },
+    {
+      "json": "{\"order_id\":\"PAY1\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":9900,\"currency\":\"CNY\"},\"status\":\"paid\"}",
+      "reason": "未知订单状态必须报错，不用兜底"
+    },
+    {
+      "json": "{\"order_id\":\"PAY1\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":9900,\"currency\":\"CNY\"},\"status\":\"created\",\"payment_status\":\"refunded_ok\"}",
+      "reason": "未知支付状态必须报错，不用兜底"
+    },
+    {
+      "json": "{\"order_id\":\"PAY1\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":9900,\"currency\":\"CNY\"},\"status\":\"created\",\"channel\":\"paypal\"}",
+      "reason": "未知支付渠道必须报错，不用兜底"
+    },
+    {
+      "json": "{\"order_id\":\"\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":9900,\"currency\":\"CNY\"},\"status\":\"created\"}",
+      "reason": "订单号必填（幂等键）"
+    },
+    {
+      "json": "{\"order_id\":\"PAY1\",\"account_id\":\"\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":9900,\"currency\":\"CNY\"},\"status\":\"created\"}",
+      "reason": "账户必填（谁付钱）"
+    },
+    {
+      "json": "{\"order_id\":\"PAY1\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"\",\"amount\":{\"amount\":9900,\"currency\":\"CNY\"},\"status\":\"created\"}",
+      "reason": "产品必填（订单单位是服务或组合）"
+    },
+    {
+      "json": "{\"order_id\":\"PAY1\",\"account_id\":\"acc_3f2a91c0\",\"product_id\":\"course-ai-programming\",\"amount\":{\"amount\":9900,\"currency\":\"CNY\"},\"status\":\"settled\",\"payment_status\":\"succeeded\",\"channel\":\"wechat\"}",
+      "reason": "已支付订单必须有渠道交易号（支付事实以渠道为准）"
+    }
+  ]
+}

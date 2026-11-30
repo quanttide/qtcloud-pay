@@ -5,6 +5,9 @@ import 'screens/account_detail_screen.dart';
 import 'screens/accounts_screen.dart';
 import 'screens/coupon_screen.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/deal_screen.dart';
+import 'screens/delivery_screen.dart';
+import 'screens/order_list_screen.dart';
 import 'screens/order_screen.dart';
 import 'screens/recharge_screen.dart';
 import 'screens/rule_design_screen.dart';
@@ -33,9 +36,7 @@ class PayStudioApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         Provider<PayApi>.value(value: api ?? PayApi()),
-        ChangeNotifierProvider(
-          create: (ctx) => PayStore(ctx.read<PayApi>()),
-        ),
+        ChangeNotifierProvider(create: (ctx) => PayStore(ctx.read<PayApi>())),
       ],
       child: MaterialApp(
         title: '量潮支付工作台',
@@ -63,16 +64,62 @@ class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   String? _detailAccountId;
 
-  static const _titles = [
-    '总览',
-    '账户',
-    '充值登记',
-    '发券',
-    '订单结算',
-    '对账',
-    '参数配置',
-    '规则设计',
-  ];
+  /// 导航项：图标 + 文案；文案同时用作页签与页面标题。
+  /// 自绘 ListView 而非 NavigationRail——11 项在矮窗口下可滚动，不溢出。
+  static const _destinations =
+      <({IconData icon, IconData selectedIcon, String label})>[
+        (
+          icon: Icons.dashboard_outlined,
+          selectedIcon: Icons.dashboard,
+          label: '总览',
+        ),
+        (
+          icon: Icons.account_balance_wallet_outlined,
+          selectedIcon: Icons.account_balance_wallet,
+          label: '账户',
+        ),
+        (
+          icon: Icons.add_card_outlined,
+          selectedIcon: Icons.add_card,
+          label: '充值登记',
+        ),
+        (
+          icon: Icons.card_giftcard_outlined,
+          selectedIcon: Icons.card_giftcard,
+          label: '发券',
+        ),
+        (
+          icon: Icons.receipt_long_outlined,
+          selectedIcon: Icons.receipt_long,
+          label: '订单结算',
+        ),
+        (
+          icon: Icons.fact_check_outlined,
+          selectedIcon: Icons.fact_check,
+          label: '对账',
+        ),
+        (
+          icon: Icons.settings_outlined,
+          selectedIcon: Icons.settings,
+          label: '参数配置',
+        ),
+        (
+          icon: Icons.edit_note_outlined,
+          selectedIcon: Icons.edit_note,
+          label: '规则设计',
+        ),
+        (
+          icon: Icons.handshake_outlined,
+          selectedIcon: Icons.handshake,
+          label: '交易',
+        ),
+        (
+          icon: Icons.receipt_outlined,
+          selectedIcon: Icons.receipt,
+          label: '订单',
+        ),
+        (icon: Icons.outbox_outlined, selectedIcon: Icons.outbox, label: '交付'),
+      ];
 
   void _navigate(int index) {
     setState(() {
@@ -89,58 +136,22 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_detailAccountId != null
-            ? '账户详情 · $_detailAccountId'
-            : '量潮支付工作台 · ${_titles[_index]}'),
+        title: Text(
+          _detailAccountId != null
+              ? '账户详情 · $_detailAccountId'
+              : '量潮支付工作台 · ${_destinations[_index].label}',
+        ),
       ),
       body: Row(
         children: [
-          NavigationRail(
-            selectedIndex: _index,
-            onDestinationSelected: _navigate,
-            labelType: NavigationRailLabelType.all,
-            destinations: const [
-              NavigationRailDestination(
-                icon: Icon(Icons.dashboard_outlined),
-                selectedIcon: Icon(Icons.dashboard),
-                label: Text('总览'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.account_balance_wallet_outlined),
-                selectedIcon: Icon(Icons.account_balance_wallet),
-                label: Text('账户'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.add_card_outlined),
-                selectedIcon: Icon(Icons.add_card),
-                label: Text('充值登记'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.card_giftcard_outlined),
-                selectedIcon: Icon(Icons.card_giftcard),
-                label: Text('发券'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long),
-                label: Text('订单结算'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.fact_check_outlined),
-                selectedIcon: Icon(Icons.fact_check),
-                label: Text('对账'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.settings_outlined),
-                selectedIcon: Icon(Icons.settings),
-                label: Text('参数配置'),
-              ),
-              NavigationRailDestination(
-                icon: Icon(Icons.edit_note_outlined),
-                selectedIcon: Icon(Icons.edit_note),
-                label: Text('规则设计'),
-              ),
-            ],
+          SizedBox(
+            width: 120,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              children: [
+                for (var i = 0; i < _destinations.length; i++) _navItem(i),
+              ],
+            ),
           ),
           const VerticalDivider(width: 1),
           Expanded(
@@ -149,6 +160,43 @@ class _HomeShellState extends State<HomeShell> {
                 : _buildPage(_index),
           ),
         ],
+      ),
+    );
+  }
+
+  /// 单个导航项（选中态：主色底 + 主色图标）。
+  Widget _navItem(int i) {
+    final d = _destinations[i];
+    final selected = _index == i;
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected ? scheme.primaryContainer : Colors.transparent,
+      child: InkWell(
+        onTap: () => _navigate(i),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          child: Row(
+            children: [
+              Icon(
+                selected ? d.selectedIcon : d.icon,
+                size: 20,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  d.label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected ? scheme.primary : scheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -171,6 +219,12 @@ class _HomeShellState extends State<HomeShell> {
         return const SettingsScreen();
       case 7:
         return RuleDesignScreen(store: widget.ruleDesignStore);
+      case 8:
+        return const DealScreen();
+      case 9:
+        return const OrderListScreen();
+      case 10:
+        return const DeliveryScreen();
       default:
         return const SizedBox.shrink();
     }

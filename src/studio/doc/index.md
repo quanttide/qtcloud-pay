@@ -38,6 +38,11 @@
 | 页面层 | 参数配置页 | `lib/screens/settings_screen.dart` | 抵扣顺序、券模板、变更登记 | M3 |
 | 页面层 | 对账页 | `lib/screens/reconcile_screen.dart` | 余额校验、CSV 比对 | M4 |
 | 页面层 | 规则设计页 | `lib/screens/rule_design_screen.dart` | 发放规则离线草稿、校验预检、导出 PUT 请求体 | — |
+| 页面层 | 交易页 | `lib/screens/deal_screen.dart` | 交易 = 订单 + 交付，两栏并排按 order_id 关联 | — |
+| 页面层 | 订单页 | `lib/screens/order_list_screen.dart` | 订单契约只读列表（纯钱列，无交付字段） | — |
+| 页面层 | 交付页 | `lib/screens/delivery_screen.dart` | 交付记录只读列表（纯物列，无金额字段） | — |
+| 模型层 | 契约模型 | `lib/models/order_record.dart` / `delivery.dart` / `deal.dart` | 订单/交付契约解析（未知值拒绝）与交易关联 | — |
+| 服务层 | 契约载荷仓 | `lib/services/contract_store.dart` | 读 `assets/contract/` 静态载荷，provider 接通后换源 | — |
 | 模型层 | 规则草稿 | `lib/models/rule_draft.dart` | RuleDraft / RuleDraftChannel，校验对齐服务端发放段 | — |
 | 服务层 | 本地草稿仓 | `lib/services/local_draft_store.dart` | 草稿 JSON 文件读写（离线） | — |
 | 组件层 | 复用组件 | `lib/widgets/` | 金额/状态/表单/列表等通用组件（见各模块文档） | 各里程碑 |

@@ -1,0 +1,7 @@
+{
+  "deliveries": [
+    {"order_id": "PAY202612010900001234567891", "items": ["大群", "小群"], "state": "sent", "sent_at": "2026-12-01 09:05"},
+    {"order_id": "PAY202612010900001234567892", "items": ["大群"], "state": "cancelled", "sent_at": null},
+    {"order_id": "PAY202612010900001234567893", "items": ["小群"], "state": "pending", "sent_at": null}
+  ]
+}
