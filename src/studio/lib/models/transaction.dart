@@ -1,59 +1,24 @@
-/// 交易类型（与服务端 transaction 常量一致）。
-class TransactionType {
-  static const recharge = 'recharge'; // 充值（对公打款入账）
-  static const consume = 'consume'; // 消费（余额支付部分）
-  static const issue = 'issue'; // 发券（信息性记录，不影响余额）
-  static const redeem = 'redeem'; // 核销（券抵扣部分，不影响余额）
+import 'delivery.dart';
+import 'order_record.dart';
 
-  static String label(String type) => switch (type) {
-        recharge => '充值',
-        consume => '消费',
-        issue => '发券',
-        redeem => '核销',
-        _ => type,
-      };
-}
-
-/// 一笔客户交易的不可变记录，是账本。JSON 契约与服务端 transaction.Transaction 一致。
+/// 一笔交易 = 订单（钱）+ 交付（物），按 `order_id` 关联。
+///
+/// 两条记录各自独立：订单里没有群链接与交付状态，交付记录里没有金额与渠道。
 class Transaction {
-  final int id;
-  final String accountId; // json: account_id
-  final String type; // recharge / consume / issue / redeem
-  final int amount; // 金额（分）
-  final int balanceAfter; // json: balance_after 交易后余额快照（仅充值/消费有效）
-  final String? orderId; // json: order_id 消费/核销时关联订单
-  final String? note;
-  final DateTime createdAt; // json: created_at
+  final OrderRecord order;
+  final DeliveryRecord? delivery; // 未支付的订单没有交付记录（钱没到，物不欠）
 
-  const Transaction({
-    required this.id,
-    required this.accountId,
-    required this.type,
-    required this.amount,
-    required this.balanceAfter,
-    this.orderId,
-    this.note,
-    required this.createdAt,
-  });
+  const Transaction({required this.order, this.delivery});
 
-  factory Transaction.fromJson(Map<String, dynamic> json) => Transaction(
-        id: json['id'] as int,
-        accountId: json['account_id'] as String,
-        type: json['type'] as String,
-        amount: json['amount'] as int,
-        balanceAfter: json['balance_after'] as int,
-        orderId: json['order_id'] as String?,
-        note: json['note'] as String?,
-        createdAt: DateTime.parse(json['created_at'] as String),
-      );
-
-  /// 是否影响余额（发券/核销不参与余额求和）。
-  bool get affectsBalance => type == TransactionType.recharge || type == TransactionType.consume;
-
-  /// 带符号金额：充值 +，消费 −，其余 0（与服务端 SignedAmount 一致）。
-  int get signedAmount => switch (type) {
-        TransactionType.recharge => amount,
-        TransactionType.consume => -amount,
-        _ => 0,
-      };
+  /// 把两张表按 order_id 关联成交易视图；交付缺省为 null。
+  static List<Transaction> join(
+    List<OrderRecord> orders,
+    List<DeliveryRecord> deliveries,
+  ) {
+    final byOrder = {for (final d in deliveries) d.orderId: d};
+    return [
+      for (final o in orders)
+        Transaction(order: o, delivery: byOrder[o.orderId]),
+    ];
+  }
 }

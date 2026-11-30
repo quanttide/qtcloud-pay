@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../models/account.dart';
 import '../models/order.dart';
-import '../models/transaction.dart';
+import '../models/ledger_entry.dart';
 import 'pay_api.dart';
 
 /// 客户端共享状态（provider）：缓存本会话已创建/使用过的账户与订单，
@@ -16,7 +16,7 @@ class PayStore extends ChangeNotifier {
 
   final Map<String, Account> _accounts = {};
   final Map<String, Order> _orders = {};
-  final Map<String, List<Transaction>> _transactions = {};
+  final Map<String, List<LedgerEntry>> _transactions = {};
 
   List<Account> get accounts => _accounts.values.toList();
 
@@ -26,7 +26,7 @@ class PayStore extends ChangeNotifier {
 
   Order? orderOf(String orderId) => _orders[orderId];
 
-  List<Transaction>? transactionsOf(String accountId) =>
+  List<LedgerEntry>? transactionsOf(String accountId) =>
       _transactions[accountId];
 
   /// 记录服务端返回的账户。
@@ -42,7 +42,7 @@ class PayStore extends ChangeNotifier {
   }
 
   /// 记录服务端返回的流水。
-  void cacheTransactions(String accountId, List<Transaction> txs) {
+  void cacheTransactions(String accountId, List<LedgerEntry> txs) {
     _transactions[accountId] = txs;
     notifyListeners();
   }

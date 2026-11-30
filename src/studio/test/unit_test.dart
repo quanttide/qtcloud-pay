@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qtcloud_pay_studio/models/pricing_rule_set.dart';
 import 'package:qtcloud_pay_studio/models/rule_draft.dart';
-import 'package:qtcloud_pay_studio/models/transaction.dart';
+import 'package:qtcloud_pay_studio/models/ledger_entry.dart';
 import 'package:qtcloud_pay_studio/services/local_draft_store.dart';
 import 'package:qtcloud_pay_studio/services/pay_api.dart';
 import 'package:qtcloud_pay_studio/widgets/amount_field.dart';
@@ -23,9 +23,9 @@ void main() {
     test('小于 1 元', () => expect(MoneyText.format(5), '0.05'));
   });
 
-  group('Transaction.signedAmount（方向约定）', () {
+  group('LedgerEntry.signedAmount（方向约定）', () {
     test('充值 +', () {
-      final t = Transaction.fromJson({
+      final t = LedgerEntry.fromJson({
         'id': 1,
         'account_id': 'a',
         'type': 'recharge',
@@ -38,7 +38,7 @@ void main() {
     });
 
     test('消费 −', () {
-      final t = Transaction.fromJson({
+      final t = LedgerEntry.fromJson({
         'id': 2,
         'account_id': 'a',
         'type': 'consume',
@@ -52,7 +52,7 @@ void main() {
 
     test('发券/核销不参与余额求和', () {
       for (final type in ['issue', 'redeem']) {
-        final t = Transaction.fromJson({
+        final t = LedgerEntry.fromJson({
           'id': 3,
           'account_id': 'a',
           'type': type,
@@ -96,10 +96,7 @@ void pricingRuleSetTests() {
           {
             'name': '追加奖励·产出评定',
             'trigger': '按产出评定',
-            'voucher': {
-              'amount_rule': '仅限 100 元或 500 元面额',
-              'scope': 'all',
-            },
+            'voucher': {'amount_rule': '仅限 100 元或 500 元面额', 'scope': 'all'},
             'bonus_type': 'output_assessment',
           },
         ],
@@ -155,13 +152,13 @@ void pricingRuleSetTests() {
 void ruleDraftTests() {
   group('RuleDraft（发放规则草稿）', () {
     RuleDraftChannel fixedChannel() => RuleDraftChannel(
-          name: '课堂实训任务',
-          trigger: '实训任务验收通过',
-          amountCents: 10000,
-          scope: 'all',
-          countPerEvent: 1,
-          entry: '任命公告',
-        );
+      name: '课堂实训任务',
+      trigger: '实训任务验收通过',
+      amountCents: 10000,
+      scope: 'all',
+      countPerEvent: 1,
+      entry: '任命公告',
+    );
 
     test('普通渠道校验通过', () {
       final draft = RuleDraft(id: 'qtclass')..channels.add(fixedChannel());
@@ -177,18 +174,21 @@ void ruleDraftTests() {
     });
 
     test('面额为 0 报错', () {
-      final draft = RuleDraft(id: 'qtclass')..channels.add(fixedChannel()..amountCents = 0);
+      final draft = RuleDraft(id: 'qtclass')
+        ..channels.add(fixedChannel()..amountCents = 0);
       expect(draft.validate(), contains(contains('固定面额需为正数')));
     });
 
     test('追加奖励渠道必须填面额规则且不带固定面额', () {
       final draft = RuleDraft(id: 'qtclass')
-        ..channels.add(RuleDraftChannel(
-          name: '追加奖励·首次完成',
-          trigger: '首个完成',
-          bonusType: 'first_completion',
-          countPerEvent: '多张券组合',
-        ));
+        ..channels.add(
+          RuleDraftChannel(
+            name: '追加奖励·首次完成',
+            trigger: '首个完成',
+            bonusType: 'first_completion',
+            countPerEvent: '多张券组合',
+          ),
+        );
       final problems = draft.validate();
       expect(problems, contains(contains('需填写面额规则')));
       expect(problems, contains(contains('必须填写面额规则')));
@@ -210,26 +210,29 @@ void ruleDraftTests() {
     });
 
     test('导出 payload 对齐服务端形状', () {
-      final draft = RuleDraft(id: 'qtclass', source: 'journal', version: '2026-09-02')
-        ..channels.add(fixedChannel())
-        ..channels.add(RuleDraftChannel(
-          name: '追加奖励·产出评定',
-          trigger: '按产出评定',
-          bonusType: 'output_assessment',
-          amountRule: '仅限 100 元或 500 元面额',
-          countPerEvent: '多张券组合',
-        ))
-        ..bonusDenominationRule = '仅使用 100 元、500 元两种面额';
+      final draft =
+          RuleDraft(id: 'qtclass', source: 'journal', version: '2026-09-02')
+            ..channels.add(fixedChannel())
+            ..channels.add(
+              RuleDraftChannel(
+                name: '追加奖励·产出评定',
+                trigger: '按产出评定',
+                bonusType: 'output_assessment',
+                amountRule: '仅限 100 元或 500 元面额',
+                countPerEvent: '多张券组合',
+              ),
+            )
+            ..bonusDenominationRule = '仅使用 100 元、500 元两种面额';
       final payload = draft.toPayload();
       final channels = (payload['issuance'] as Map)['channels'] as List;
       expect((channels[0] as Map)['voucher']['amount_cents'], 10000);
       expect((channels[1] as Map)['bonus_type'], 'output_assessment');
-      expect((channels[1] as Map)['voucher']['amount_rule'], '仅限 100 元或 500 元面额');
-      expect((channels[1] as Map)['voucher']['amount_cents'], isNull);
       expect(
-        (payload['billing_semantics'] as Map)['voucher_is_money'],
-        isTrue,
+        (channels[1] as Map)['voucher']['amount_rule'],
+        '仅限 100 元或 500 元面额',
       );
+      expect((channels[1] as Map)['voucher']['amount_cents'], isNull);
+      expect((payload['billing_semantics'] as Map)['voucher_is_money'], isTrue);
       final body = draft.toPutBody();
       expect(body['source'], 'journal');
     });
@@ -251,8 +254,9 @@ void ruleDraftTests() {
       final dir = Directory.systemTemp.createTempSync('draft-store-test');
       final store = LocalDraftStore(filePath: '${dir.path}/drafts.json');
       final draft = RuleDraft(id: 'qtclass')
-        ..channels.add(RuleDraftChannel(
-            name: 'n', trigger: 't', amountCents: 100));
+        ..channels.add(
+          RuleDraftChannel(name: 'n', trigger: 't', amountCents: 100),
+        );
       expect(store.save([draft]), isTrue);
       final loaded = store.load();
       expect(loaded.single.id, 'qtclass');

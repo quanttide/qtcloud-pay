@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/deal.dart';
+import '../models/transaction.dart';
 import '../models/delivery.dart';
 import '../models/order_record.dart';
 import '../services/contract_store.dart';
@@ -10,29 +10,29 @@ import '../widgets/status_chip.dart';
 /// 交易页：交易 = 订单（钱）+ 交付（物），按 order_id 关联。
 ///
 /// 两栏并排但互不混列：左栏只有钱的字段，右栏只有物的字段。
-class DealScreen extends StatefulWidget {
-  const DealScreen({super.key});
+class TransactionScreen extends StatefulWidget {
+  const TransactionScreen({super.key});
 
   @override
-  State<DealScreen> createState() => _DealScreenState();
+  State<TransactionScreen> createState() => _TransactionScreenState();
 }
 
-class _DealScreenState extends State<DealScreen> {
-  late final Future<List<Deal>> _deals;
+class _TransactionScreenState extends State<TransactionScreen> {
+  late final Future<List<Transaction>> _transactions;
 
   @override
   void initState() {
     super.initState();
-    _deals = _load();
+    _transactions = _load();
   }
 
-  Future<List<Deal>> _load() async {
+  Future<List<Transaction>> _load() async {
     const store = ContractStore();
     final results = await Future.wait([
       store.loadOrders(),
       store.loadDeliveries(),
     ]);
-    return Deal.join(
+    return Transaction.join(
       results[0] as List<OrderRecord>,
       results[1] as List<DeliveryRecord>,
     );
@@ -40,8 +40,8 @@ class _DealScreenState extends State<DealScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Deal>>(
-      future: _deals,
+    return FutureBuilder<List<Transaction>>(
+      future: _transactions,
       builder: (context, snap) {
         if (snap.hasError) {
           return Center(child: Text('加载失败：${snap.error}'));
@@ -49,12 +49,12 @@ class _DealScreenState extends State<DealScreen> {
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
-        final deals = snap.data!;
+        final transactions = snap.data!;
         return ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            for (final deal in deals) ...[
-              _DealCard(deal: deal),
+            for (final transaction in transactions) ...[
+              _TransactionCard(transaction: transaction),
               const SizedBox(height: 12),
             ],
           ],
@@ -64,15 +64,15 @@ class _DealScreenState extends State<DealScreen> {
   }
 }
 
-class _DealCard extends StatelessWidget {
-  final Deal deal;
+class _TransactionCard extends StatelessWidget {
+  final Transaction transaction;
 
-  const _DealCard({required this.deal});
+  const _TransactionCard({required this.transaction});
 
   @override
   Widget build(BuildContext context) {
-    final order = deal.order;
-    final delivery = deal.delivery;
+    final order = transaction.order;
+    final delivery = transaction.delivery;
     final theme = Theme.of(context);
 
     return Card(

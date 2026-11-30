@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qtcloud_pay_studio/models/deal.dart';
+import 'package:qtcloud_pay_studio/models/transaction.dart';
 import 'package:qtcloud_pay_studio/models/delivery.dart';
 import 'package:qtcloud_pay_studio/models/order_record.dart';
 
@@ -150,7 +150,7 @@ void main() {
     });
   });
 
-  group('Deal（交易 = 订单 + 交付）', () {
+  group('Transaction（交易 = 订单 + 交付）', () {
     test('按 order_id 关联；未支付的订单没有交付记录', () {
       final orders = [
         OrderRecord.fromJson(orderJson()), // 未支付
@@ -171,7 +171,7 @@ void main() {
         ),
       ];
 
-      final deals = Deal.join(orders, deliveries);
+      final deals = Transaction.join(orders, deliveries);
       expect(deals, hasLength(2));
       expect(deals[0].delivery, isNull); // 钱没到，物不欠
       expect(deals[1].delivery?.items, ['大群', '小群']);

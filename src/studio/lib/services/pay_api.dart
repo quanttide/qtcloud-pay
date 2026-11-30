@@ -7,7 +7,7 @@ import '../models/coupon.dart';
 import '../models/order.dart';
 import '../models/pricing_rule_set.dart';
 import '../models/reconciliation.dart';
-import '../models/transaction.dart';
+import '../models/ledger_entry.dart';
 import '../models/voucher.dart';
 
 /// API 调用异常。message 取服务端 `{"error": "..."}` 或 HTTP 状态文本。
@@ -34,10 +34,10 @@ class IssueResult {
   });
 
   factory IssueResult.fromJson(Map<String, dynamic> json) => IssueResult(
-        accountId: json['account_id'] as String,
-        batchNo: json['batch_no'] as String,
-        count: json['count'] as int,
-      );
+    accountId: json['account_id'] as String,
+    batchNo: json['batch_no'] as String,
+    count: json['count'] as int,
+  );
 }
 
 /// 充值登记结果（POST /accounts/{id}/recharges 的响应）。
@@ -46,9 +46,8 @@ class RechargeResult {
 
   const RechargeResult({required this.accountId});
 
-  factory RechargeResult.fromJson(Map<String, dynamic> json) => RechargeResult(
-        accountId: json['account_id'] as String,
-      );
+  factory RechargeResult.fromJson(Map<String, dynamic> json) =>
+      RechargeResult(accountId: json['account_id'] as String);
 }
 
 /// 账本 API 客户端。封装全部 v0.1.0 端点，页面只依赖本文件，不直接拼 URL。
@@ -59,7 +58,7 @@ class RechargeResult {
 /// - 列表响应统一包装 `{"account_id", "transactions|coupons|vouchers"}`
 class PayApi {
   PayApi({http.Client? client, this.baseUrl = 'http://localhost:8080'})
-      : _client = client ?? http.Client();
+    : _client = client ?? http.Client();
 
   final http.Client _client;
   final String baseUrl;
@@ -80,10 +79,10 @@ class PayApi {
       resp = switch (method) {
         'GET' => await _client.get(uri),
         'POST' => await _client.post(
-            uri,
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode(body),
-          ),
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(body),
+        ),
         _ => throw ArgumentError('unsupported method: $method'),
       };
     } on ApiException {
@@ -113,9 +112,11 @@ class PayApi {
 
   /// POST /accounts 创建账户。
   Future<Account> createAccount(String customerId) async {
-    final data = await _request('POST', '/accounts', body: {
-      'customer_id': customerId,
-    });
+    final data = await _request(
+      'POST',
+      '/accounts',
+      body: {'customer_id': customerId},
+    );
     return Account.fromJson(data);
   }
 
@@ -132,16 +133,16 @@ class PayApi {
     required String voucherNo,
     String? note,
   }) async {
-    final data = await _request('POST', '/accounts/$accountId/recharges', body: {
-      'amount': amount,
-      'voucher_no': voucherNo,
-      'note': note,
-    });
+    final data = await _request(
+      'POST',
+      '/accounts/$accountId/recharges',
+      body: {'amount': amount, 'voucher_no': voucherNo, 'note': note},
+    );
     return RechargeResult.fromJson(data);
   }
 
   /// GET /accounts/{id}/transactions 交易流水（分页倒序）。
-  Future<List<Transaction>> listTransactions(
+  Future<List<LedgerEntry>> listTransactions(
     String accountId, {
     int limit = 20,
     int offset = 0,
@@ -152,7 +153,7 @@ class PayApi {
       query: {'limit': '$limit', 'offset': '$offset'},
     );
     return (data['transactions'] as List? ?? [])
-        .map((e) => Transaction.fromJson(e as Map<String, dynamic>))
+        .map((e) => LedgerEntry.fromJson(e as Map<String, dynamic>))
         .toList();
   }
 
@@ -180,18 +181,22 @@ class PayApi {
     required String batchNo,
     String? note,
   }) async {
-    final data = await _request('POST', '/accounts/$accountId/coupons', body: {
-      'type': type,
-      'rate': ?rate,
-      'threshold': ?threshold,
-      'amount': ?amount,
-      'scope': scope,
-      'product_id': ?productId,
-      'expires_at': expiresAt.toIso8601String(),
-      'count': count,
-      'batch_no': batchNo,
-      'note': ?note,
-    });
+    final data = await _request(
+      'POST',
+      '/accounts/$accountId/coupons',
+      body: {
+        'type': type,
+        'rate': ?rate,
+        'threshold': ?threshold,
+        'amount': ?amount,
+        'scope': scope,
+        'product_id': ?productId,
+        'expires_at': expiresAt.toIso8601String(),
+        'count': count,
+        'batch_no': batchNo,
+        'note': ?note,
+      },
+    );
     return IssueResult.fromJson(data);
   }
 
@@ -216,15 +221,19 @@ class PayApi {
     required String batchNo,
     String? note,
   }) async {
-    final data = await _request('POST', '/accounts/$accountId/vouchers', body: {
-      'amount': amount,
-      'scope': scope,
-      'product_id': ?productId,
-      'expires_at': expiresAt.toIso8601String(),
-      'count': count,
-      'batch_no': batchNo,
-      'note': ?note,
-    });
+    final data = await _request(
+      'POST',
+      '/accounts/$accountId/vouchers',
+      body: {
+        'amount': amount,
+        'scope': scope,
+        'product_id': ?productId,
+        'expires_at': expiresAt.toIso8601String(),
+        'count': count,
+        'batch_no': batchNo,
+        'note': ?note,
+      },
+    );
     return IssueResult.fromJson(data);
   }
 
@@ -255,14 +264,18 @@ class PayApi {
     String? scope,
     required int amount, // 分
   }) async {
-    final data = await _request('POST', '/orders', body: {
-      'order_id': orderId,
-      'customer_id': customerId,
-      'account_id': accountId,
-      'product_id': ?productId,
-      'scope': ?scope,
-      'amount': amount,
-    });
+    final data = await _request(
+      'POST',
+      '/orders',
+      body: {
+        'order_id': orderId,
+        'customer_id': customerId,
+        'account_id': accountId,
+        'product_id': ?productId,
+        'scope': ?scope,
+        'amount': amount,
+      },
+    );
     return Order.fromJson(data);
   }
 
