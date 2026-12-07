@@ -4,7 +4,7 @@
 
 ## 仓库是什么
 
-量潮支付云服务平台：`src/provider`（Go 服务端：账本核心 + 支付渠道）、`src/cli`（Rust 命令行工作台）、`src/studio`（Flutter 管理工作台）、`docs/`（领域文档）、`manifests/`（部署清单）。
+量潮支付云服务平台：`src/provider`（Go 服务端：账本核心 + 支付渠道）、`src/cli`（Rust 命令行工作台）、`src/studio`（Flutter 管理工作台）、`src/lite`（Flutter 用户端：商品与价格 + 钱包）、`docs/`（领域文档）、`manifests/`（部署清单）。
 
 ## 关键文件（按优先级阅读）
 

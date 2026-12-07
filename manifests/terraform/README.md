@@ -15,7 +15,8 @@
 
 - **系统级共享**（quanttide 体系统一管理，`quanttide-<env>` 命名）：VPC / 交换机 / 安全组、RDS 实例
 - **应用级**（`qtcloud-pay-<env>` 命名）：数据库与账号（`qtcloud_pay`）、FC 函数与默认角色
-- **不含** API 网关、域名、DNS（系统层面预留）
+- **应用级前端**（`lite.tf`）：lite 站（量潮钱包）的 OSS 桶 `qtcloud-pay-lite`、CDN 域名 `lite.pay.cloud.quanttide.com`、DNS CNAME
+- **不含** API 网关（系统层面预留）；studio 站的桶与 CDN 为早于 IaC 建立、暂未回填
 
 ## 设计动机
 
@@ -28,6 +29,7 @@
 - [x] 按此方案设计 Terraform（IaC）：VPC + RDS Serverless + FC 服务
 - [x] state 迁移到 OSS 远端后端（`quanttide-terraform-state`，init 需带 `-backend-config`）
 - [x] Dockerfile 已就绪（多阶段构建 + 非 root）；镜像由 deploy-provider workflow 双通道发布（Docker Hub + ACR `quanttide/qtcloud-pay-provider`，为 cli/studio 等预留命名空间）
+- [x] lite 站基础设施入 IaC（`lite.tf`）：桶 + CDN + DNS，lite/* tag 触发部署
 - [ ] 环境划分（dev / prod）与配置管理（`DB_DRIVER` / `DATABASE_URL` 等，对齐 provider 技术方案）
 - [ ] API 网关统一接入 `api.quanttide.com/qtcloud-pay`（系统层面预留，另行规划）
 

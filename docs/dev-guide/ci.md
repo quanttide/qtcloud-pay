@@ -1,10 +1,10 @@
 # CI 维护指南（qtcloud-pay）
 
-deploy-provider workflow 的架构、凭证体系、踩坑记录与维护清单。基础设施部分见 [iac.md](./iac.md)。
+deploy-provider / deploy-studio / deploy-lite 三个 workflow 的凭证体系、踩坑记录与维护清单（下文细述 deploy-provider，studio / lite 复用同一套 secrets）。基础设施部分见 [iac.md](./iac.md)。
 
 ## 概述
 
-[.github/workflows/deploy-provider.yml](../../.github/workflows/deploy-provider.yml) 是唯一部署入口：
+[.github/workflows/deploy-provider.yml](../../.github/workflows/deploy-provider.yml) 是服务端部署入口（前端两条在 deploy-studio.yml / deploy-lite.yml）：
 
 - **触发**：推送 `provider/*` tag（如 `provider/v0.1.0-alpha.4`）；**无手动触发**（生产保护，workflow_dispatch 已移除）
 - **job 1 `build-image`**：Dockerfile 多阶段构建 → 双通道发布（Docker Hub + ACR）→ 各带版本 tag 与 `latest`

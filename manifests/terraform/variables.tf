@@ -34,6 +34,12 @@ variable "db_password" {
   sensitive   = true
 }
 
+variable "oss_lite_bucket" {
+  description = "lite 站（量潮钱包）的 OSS 桶名，静态网站托管 + CDN 源站"
+  type        = string
+  default     = "qtcloud-pay-lite"
+}
+
 variable "image" {
   description = "FC 容器镜像。由 CI 注入（TF_VAR_image 拼接 secret ALIYUN_ACR_REGISTRY 的实例地址）或 terraform.tfvars 提供；实例地址属敏感信息不写默认值"
   type        = string
