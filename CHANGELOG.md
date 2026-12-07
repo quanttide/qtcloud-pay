@@ -4,7 +4,7 @@
 
 ### Added
 
-- lite 站商品与价格上站（`src/lite`，React + Vite）：公开可读、无登录，三件商品及价格——一对一咨询预约（职级档位 100–500 元/小时）、超额申请额度（立项免费 1 次 / 交付免费 3 次，超出 100 元/次）、日常课程（100 元/次）；价格投影自领域仓计价档案的 `redemption` 段（`src/data/catalog.ts`），改动先改档案再同步，不在站点发明价格
+- lite 站商品与价格上站（`src/lite`，React + Vite）：公开可读、无登录，三件在售商品——AI 编程课程 99 元（`course-ai-programming`）、AI 编程课程 · VIP 组合 999 元（`bundle-ai-programming-vip`）、升级 VIP 900 元（`service-vip-upgrade`）；价格取自契约 fixtures `tests/fixtures/order.json` 的产品键与金额（`src/data/catalog.ts`），改价先改 fixtures 再同步
 - lite 部署链路（`lite/*` tag → `.github/workflows/deploy-lite.yml`）：Terraform 建桶 / CDN / DNS → `npm ci` + `vite build` → 上传 OSS → 刷 CDN，域名 `lite.pay.cloud.quanttide.com`；IaC 落 `manifests/terraform/lite.tf`（桶 `qtcloud-pay-lite` + CDN 私有回源 + 根路径改写 + DNS CNAME），variables/outputs 增 `enable_lite` / `oss_lite_bucket` / `lite_cdn_domain`
 - 交易 / 订单 / 交付三页（`src/studio`）：按「交易 = 订单 + 交付」模型——交易页两栏并排（左钱右物，按 `order_id` 关联）、订单页纯钱列、交付页纯物列；契约静态载荷 `assets/contract/`（订单取标准库 fixtures、交付取交付记录），模型 `OrderRecord`/`DeliveryRecord`/`Transaction` 与 `ContractStore`；新增 `.github/workflows/deploy-studio.yml`（推 main → analyze+test 门禁 → `flutter build web` → OSS `qtcloud-pay-studio` → CDN `studio.pay.cloud.quanttide.com`），已部署上线
 - studio 页面下线：账户、充值登记、发券、订单结算、对账、参数配置、规则设计七个页面与其屏幕文件移除，导航收敛为总览 + 交易 / 订单 / 交付，首页只留里程碑与三页入口；账本模型 `Transaction` 更名 `LedgerEntry`——「交易」专指订单 + 交付

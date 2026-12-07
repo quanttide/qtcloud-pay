@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [Unreleased]
+
+### Changed
+
+- 商品换血：下架一对一咨询预约（职级档位价）、超额申请额度、日常课程三件；上架契约里的三件——AI 编程课程 99 元（`course-ai-programming`）、AI 编程课程 · VIP 组合 999 元（`bundle-ai-programming-vip`）、升级 VIP 900 元（`service-vip-upgrade`）。价格事实源改为契约 fixtures `tests/fixtures/order.json` 的产品键与金额
+
 ## [0.1.0-alpha.2] - 2026-12-07
 
 ### Changed
