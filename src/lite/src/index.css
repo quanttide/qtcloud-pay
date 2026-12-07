@@ -1,0 +1,39 @@
+:root {
+  --ink: #1f2937;
+  --ink-soft: #6b7280;
+  --accent: #0f766e;
+  --line: rgba(31, 41, 55, 0.14);
+  --card: #fff;
+  --bg: #f3f4f6;
+  font-family:
+    Inter, "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+h1, h2, h3 {
+  margin: 0;
+}
+
+p {
+  margin: 0;
+}
+
+dl, dd, ul {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}

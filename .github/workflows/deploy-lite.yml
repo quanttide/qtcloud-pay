@@ -1,7 +1,7 @@
-# 发布 lite（量潮钱包）：推送 lite/* tag 时建好基础设施（Terraform），
-# 构建 Flutter Web 上传 OSS 桶 qtcloud-pay-lite，刷新 CDN。
+# 发布 lite（商品与价格）：推送 lite/* tag 时建好基础设施（Terraform），
+# 构建 Vite 静态站上传 OSS 桶 qtcloud-pay-lite，刷新 CDN。
 #
-# 链路：lite/* tag → Actions（terraform apply + flutter build web + ossutil cp）
+# 链路：lite/* tag → Actions（terraform apply + npm ci + vite build + ossutil cp）
 #   → OSS 桶（qtcloud-pay-lite 静态网站托管，IaC 见 manifests/terraform/lite.tf）
 #   → CDN（lite.pay.cloud.quanttide.com）→ 用户浏览器
 #
@@ -30,10 +30,6 @@ env:
   OSS_BUCKET: qtcloud-pay-lite
   OSS_ENDPOINT: oss-cn-hangzhou.aliyuncs.com
   CDN_DOMAIN: lite.pay.cloud.quanttide.com
-  # 钱包页签的 API 基址（系统级 API 网关口径，见 docs/dev-guide/iac.md）。
-  # 网关未上线前钱包页签显示加载失败，商品与价格页是纯静态、不受影响。
-  QTCLOUD_AUTH_BASE_URL: https://api.quanttide.com/qtcloud-auth
-  QTCLOUD_PAY_BASE_URL: https://api.quanttide.com/qtcloud-pay
 
 jobs:
   terraform:
@@ -88,46 +84,44 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          flutter-version: '3.44.8'
-          cache: true
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/lite/package-lock.json
 
-      - name: Pub get
-        run: flutter pub get
+      - name: Install
+        run: npm ci
 
-      - name: Analyze
-        run: flutter analyze
+      - name: Lint
+        run: npm run lint
 
       - name: Test
-        run: flutter test
+        run: npm test
 
   build-and-deploy:
-    name: Build Flutter Web & Deploy to OSS
+    name: Build Lite & Deploy to OSS
     needs: quality-gates
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          flutter-version: '3.44.8'
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: src/lite/package-lock.json
 
-      - name: Pub get
+      - name: Install
         working-directory: src/lite
-        run: flutter pub get
+        run: npm ci
 
-      - name: Build Web
+      - name: Build
         working-directory: src/lite
-        # --no-web-resources-cdn：CanvasKit 用仓内本地 canvaskit/，不从 www.gstatic.com 拉
-        # （国外 CDN 不可达时引擎初始化卡死，开屏白屏——对齐 studio 的解法）
-        run: |
-          flutter build web --no-web-resources-cdn \
-            --dart-define=QTCLOUD_AUTH_BASE_URL=${{ env.QTCLOUD_AUTH_BASE_URL }} \
-            --dart-define=QTCLOUD_PAY_BASE_URL=${{ env.QTCLOUD_PAY_BASE_URL }}
+        run: npm run build
 
       - name: Setup ossutil
         uses: manyuanrong/setup-ossutil@v3.0
@@ -136,24 +130,22 @@ jobs:
           access-key-id: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
           access-key-secret: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
 
-      # 缓存策略：哈希资源（assets/ canvaskit/ 等）长缓存；
-      # 固定名入口文件（index.html / main.dart.js 等）必须 no-cache，
+      # 缓存策略：哈希资源（assets/）长缓存；固定名入口文件（index.html / 404.html）必须 no-cache，
       # 否则发版后浏览器/CDN 拿旧 JS（文件名不随内容变化）
-      - name: Upload Web to OSS（长缓存）
+      - name: Upload assets to OSS（长缓存）
         working-directory: src/lite
         run: |
-          ossutil cp build/web/ oss://${{ env.OSS_BUCKET }}/ -r -f \
-            --exclude "index.html" --exclude "main.dart.js" \
-            --exclude "flutter_bootstrap.js" --exclude "flutter.js" \
-            --exclude "manifest.json" --exclude "version.json" \
-            --exclude "flutter_service_worker.js" --exclude "favicon.png" \
+          ossutil cp dist/ oss://${{ env.OSS_BUCKET }}/ -r -f \
+            --exclude "index.html" --exclude "404.html" --exclude "favicon.svg" \
             --meta "Cache-Control:public,max-age=31536000"
 
+      # 入口与单页回退：404.html 由 index.html 复制，静态托管的 error_document 指向它
       - name: Upload entry files（no-cache）
         working-directory: src/lite
         run: |
-          for f in index.html main.dart.js flutter_bootstrap.js flutter.js manifest.json version.json flutter_service_worker.js favicon.png; do
-            ossutil cp build/web/$f oss://${{ env.OSS_BUCKET }}/$f -f --meta "Cache-Control:no-cache"
+          cp dist/index.html dist/404.html
+          for f in index.html 404.html favicon.svg; do
+            ossutil cp dist/$f oss://${{ env.OSS_BUCKET }}/$f -f --meta "Cache-Control:no-cache"
           done
 
       - name: Refresh CDN

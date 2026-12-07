@@ -31,7 +31,6 @@ Thumbs.db
 venv/
 env/
 
-# Flutter（src/lite）
+# Flutter（src/studio）
 *.iml
 .dart_tool/
-src/lite/build/

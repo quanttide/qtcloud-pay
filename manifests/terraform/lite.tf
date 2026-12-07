@@ -1,8 +1,8 @@
 # ============================================================
-# 量潮钱包 lite（lite.pay.cloud.quanttide.com）
+# 量潮支付云 lite（lite.pay.cloud.quanttide.com）——商品与价格公开页
 #
 # 部署链路（.github/workflows/deploy-lite.yml）：
-#   lite/* tag → Actions（terraform apply + flutter build web + ossutil cp）
+#   lite/* tag → Actions（terraform apply + npm ci + vite build + ossutil cp）
 #   → 本桶（静态网站托管）→ 阿里云 CDN（lite.pay.cloud.quanttide.com）→ 用户浏览器
 #
 # 说明（对齐 qtcloud-learn / qtsupport 的 lite.tf）：
@@ -60,7 +60,7 @@ resource "alicloud_oss_bucket" "lite" {
     Environment = var.environment
   }
 
-  # 静态网站托管：index.html 为入口（Flutter Web 单页，无前端路由）
+  # 静态网站托管：index.html 为入口（Vite 单页，无前端路由）
   website {
     index_document = "index.html"
     error_document = "index.html"
