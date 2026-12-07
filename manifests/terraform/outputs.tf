@@ -9,8 +9,8 @@ output "fc_function_name" {
 }
 
 output "lite_cdn_domain" {
-  description = "lite 站（量潮钱包）的 CDN 加速域名"
-  value       = alicloud_cdn_domain_new.lite.domain_name
+  description = "lite 站（量潮钱包）的 CDN 加速域名（enable_lite=false 时为空）"
+  value       = one(alicloud_cdn_domain_new.lite[*].domain_name)
 }
 
 output "fc_http_url" {

@@ -11,8 +11,9 @@
 # 所需 GitHub secrets（org 级，沿用 provider）：
 #   - ALIYUN_ACCESS_KEY_ID / ALIYUN_ACCESS_KEY_SECRET（Terraform + OSS 上传 + CDN 刷新）
 #
-# 强制 HTTPS（lite_https_force）暂不进 target：证书须先签发并绑定 CDN
-# （acme.sh 单域名，reloadcmd ~/.acme.sh/deploy-cdn-cert-pay-cloud-lite.sh）。
+# 强制 HTTPS（lite_https_force）已在 2026-12-07 证书绑定后 apply 并进 target；
+# 证书由 acme.sh 单域名 DNS-01 签发，续期 reloadcmd
+# ~/.acme.sh/deploy-cdn-cert-pay-cloud-lite.sh（续期后自动重绑 CDN）。
 
 name: Deploy Lite
 
@@ -55,6 +56,7 @@ jobs:
         -target=alicloud_cdn_domain_new.lite
         -target=alicloud_cdn_domain_config.lite_private_back
         -target=alicloud_cdn_domain_config.lite_root_rewrite
+        -target=alicloud_cdn_domain_config.lite_https_force
         -target=alicloud_alidns_record.lite
     steps:
       - name: Checkout

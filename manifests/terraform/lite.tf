@@ -12,13 +12,46 @@
 #   - 根路径改写：私有回源（签名请求）与 OSS 静态网站托管默认首页重写存在已知冲突
 #     （/ 回源 403），改为 CDN 侧直接回源 /index.html。
 #   - 证书：lite.pay.cloud.quanttide.com 是三层子域，*.quanttide.com 泛域名不覆盖，
-#     用 acme.sh DNS-01 单域名证书，续期 reloadcmd 为
-#     ~/.acme.sh/deploy-cdn-cert-pay-cloud-lite.sh（续期后自动重绑 CDN）。
-#     terraform 不管理证书内容（避免私钥入库）；证书绑定后才进 lite_https_force 的 target。
+#     用 acme.sh DNS-01 单域名证书（ZeroSSL ECC，2026-12-07 签发），
+#     续期 reloadcmd 为 ~/.acme.sh/deploy-cdn-cert-pay-cloud-lite.sh（续期后自动重绑 CDN）。
+#     terraform 不管理证书内容（避免私钥入库）；证书已绑定，lite_https_force 已开（HTTP 301）。
 #   - 前置：quanttide.com 已完成 ICP 备案。
 # ============================================================
 
+# 首版（lite/v0.1.0-alpha.1）建立时无 count，补 enable_lite 开关后迁移旧地址，
+# 避免把已建好的桶 / CDN 域名当成新建（域名全局唯一，重建必失败）。
+moved {
+  from = alicloud_oss_bucket.lite
+  to   = alicloud_oss_bucket.lite[0]
+}
+
+moved {
+  from = alicloud_cdn_domain_new.lite
+  to   = alicloud_cdn_domain_new.lite[0]
+}
+
+moved {
+  from = alicloud_cdn_domain_config.lite_private_back
+  to   = alicloud_cdn_domain_config.lite_private_back[0]
+}
+
+moved {
+  from = alicloud_cdn_domain_config.lite_root_rewrite
+  to   = alicloud_cdn_domain_config.lite_root_rewrite[0]
+}
+
+moved {
+  from = alicloud_cdn_domain_config.lite_https_force
+  to   = alicloud_cdn_domain_config.lite_https_force[0]
+}
+
+moved {
+  from = alicloud_alidns_record.lite
+  to   = alicloud_alidns_record.lite[0]
+}
+
 resource "alicloud_oss_bucket" "lite" {
+  count         = var.enable_lite ? 1 : 0
   bucket        = var.oss_lite_bucket
   storage_class = "Standard"
 
@@ -35,6 +68,7 @@ resource "alicloud_oss_bucket" "lite" {
 }
 
 resource "alicloud_cdn_domain_new" "lite" {
+  count       = var.enable_lite ? 1 : 0
   domain_name = "lite.pay.cloud.quanttide.com"
   cdn_type    = "web"
 
@@ -48,7 +82,8 @@ resource "alicloud_cdn_domain_new" "lite" {
 
 # 私有 Bucket 回源开关（l2_oss_key：private_oss_auth=on）
 resource "alicloud_cdn_domain_config" "lite_private_back" {
-  domain_name   = alicloud_cdn_domain_new.lite.domain_name
+  count         = var.enable_lite ? 1 : 0
+  domain_name   = alicloud_cdn_domain_new.lite[0].domain_name
   function_name = "l2_oss_key"
   function_args {
     arg_name  = "private_oss_auth"
@@ -58,7 +93,8 @@ resource "alicloud_cdn_domain_config" "lite_private_back" {
 
 # 根路径改写：私有回源与 OSS 网站托管默认首页重写的已知冲突（/ 回源 403）
 resource "alicloud_cdn_domain_config" "lite_root_rewrite" {
-  domain_name   = alicloud_cdn_domain_new.lite.domain_name
+  count         = var.enable_lite ? 1 : 0
+  domain_name   = alicloud_cdn_domain_new.lite[0].domain_name
   function_name = "back_to_origin_url_rewrite"
   function_args {
     arg_name  = "source_url"
@@ -76,7 +112,8 @@ resource "alicloud_cdn_domain_config" "lite_root_rewrite" {
 
 # 强制 HTTPS：证书绑定到 CDN 后再打开（首次部署不进 workflow target）
 resource "alicloud_cdn_domain_config" "lite_https_force" {
-  domain_name   = alicloud_cdn_domain_new.lite.domain_name
+  count         = var.enable_lite ? 1 : 0
+  domain_name   = alicloud_cdn_domain_new.lite[0].domain_name
   function_name = "https_force"
   function_args {
     arg_name  = "enable"
@@ -87,9 +124,10 @@ resource "alicloud_cdn_domain_config" "lite_https_force" {
 # ── DNS：CNAME 接入 ─────────────────────────────────────────
 
 resource "alicloud_alidns_record" "lite" {
+  count       = var.enable_lite ? 1 : 0
   domain_name = "quanttide.com"
   rr          = "lite.pay.cloud"
   type        = "CNAME"
-  value       = alicloud_cdn_domain_new.lite.cname
+  value       = alicloud_cdn_domain_new.lite[0].cname
   ttl         = 600
 }
