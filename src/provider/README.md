@@ -151,7 +151,7 @@ make docker-down  # 停止
 
 ### 鉴权
 
-生产入口强制要求 `SECRET_KEY`。除 `GET /health` 外，账本、支付渠道、对账、规则管理和权限管理 API 均需 `Authorization: Bearer {token}` 或匹配的 `X-Admin-Token`；匿名为 401，已认证无权限为 403。角色和权限矩阵见 [docs/security.md](docs/security.md)。
+生产入口强制要求 `SECRET_KEY`。除 `GET /healthz` 外，账本、支付渠道、对账、规则管理和权限管理 API 均需 `Authorization: Bearer {token}` 或匹配的 `X-Admin-Token`；匿名为 401，已认证无权限为 403。角色和权限矩阵见 [docs/security.md](docs/security.md)。
 
 ## 测试
 

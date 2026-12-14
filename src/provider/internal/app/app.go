@@ -99,7 +99,7 @@ func BuildMux(db *gorm.DB, channelName, adminToken string) (*http.ServeMux, erro
 	reconSvc := reconciliation.NewService(db, accSvc, txSvc)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", handleHealth)
+	mux.HandleFunc("GET /healthz", handleHealth)
 	account.NewHandler(accSvc, adminToken).Register(mux)
 	coupon.NewHandler(couponSvc).Register(mux)
 	voucher.NewHandlerWithAdmin(voucherSvc, adminToken).Register(mux)
