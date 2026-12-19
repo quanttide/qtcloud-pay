@@ -1,7 +1,6 @@
 package security
 
 import (
-	"crypto/subtle"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,24 +17,18 @@ type routeRule struct {
 }
 
 type Middleware struct {
-	store        *Store
-	verifier     *TokenVerifier
-	adminToken   string
-	serviceToken string
+	store      *Store
+	verifier   *TokenVerifier
+	adminToken string
 }
 
-// NewMiddleware 创建权限中间件。serviceTokens 可选：配置静态服务令牌（SERVICE_TOKEN），
-// 供服务端接入方使用 provider 角色，避免共享 SECRET_KEY 或 ADMIN_TOKEN。
-func NewMiddleware(store *Store, verifier *TokenVerifier, adminToken string, serviceTokens ...string) *Middleware {
-	serviceToken := ""
-	if len(serviceTokens) > 0 {
-		serviceToken = strings.TrimSpace(serviceTokens[0])
-	}
+// NewMiddleware 创建权限中间件。服务接入方使用 qtcloud-auth 签发的服务 token，
+// 按 scope（pay:provider）映射到 provider 角色；不再接受静态 SERVICE_TOKEN。
+func NewMiddleware(store *Store, verifier *TokenVerifier, adminToken string) *Middleware {
 	return &Middleware{
-		store:        store,
-		verifier:     verifier,
-		adminToken:   strings.TrimSpace(adminToken),
-		serviceToken: serviceToken,
+		store:      store,
+		verifier:   verifier,
+		adminToken: strings.TrimSpace(adminToken),
 	}
 }
 
@@ -55,16 +48,10 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 			httpapi.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		var claims *Claims
-		if m.serviceToken != "" && subtle.ConstantTimeCompare([]byte(token), []byte(m.serviceToken)) == 1 {
-			claims = &Claims{Subject: "service", Roles: []string{RoleProvider}}
-		} else {
-			verified, err := m.verifier.Verify(token)
-			if err != nil {
-				httpapi.WriteError(w, http.StatusUnauthorized, "unauthorized")
-				return
-			}
-			claims = verified
+		claims, err := m.verifier.Verify(token)
+		if err != nil {
+			httpapi.WriteError(w, http.StatusUnauthorized, "unauthorized")
+			return
 		}
 		allowed, err := m.ownerReadAllowed(r, claims.Subject)
 		if err != nil {
@@ -80,7 +67,11 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 			httpapi.WriteError(w, http.StatusInternalServerError, "permission lookup failed")
 			return
 		}
-		for _, role := range claims.Roles {
+		roles := append([]string(nil), claims.Roles...)
+		if claims.HasScope(ScopePayProvider) {
+			roles = append(roles, RoleProvider)
+		}
+		for _, role := range roles {
 			for _, p := range InitialRolePermissions()[role] {
 				perms[p] = struct{}{}
 			}
@@ -133,7 +124,7 @@ func bearerToken(r *http.Request) string {
 	if strings.HasPrefix(strings.ToLower(auth), "bearer ") {
 		return strings.TrimSpace(auth[len("bearer "):])
 	}
-	return strings.TrimSpace(r.Header.Get("X-Service-Token"))
+	return ""
 }
 
 func customerAccountPath(path string) (string, bool) {

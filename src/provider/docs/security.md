@@ -12,7 +12,7 @@
 
 `GET /healthz` 是公开探活端点；其他账本、渠道、对账、规则和权限管理端点均受权限中间件保护。匿名请求返回 401，已认证但无权限返回 403。`X-Admin-Token` 保留为系统级超管通道，用于紧急运维和权限初始化；生产必须通过 secret 注入，缺失时不会打开对应能力。
 
-服务接入方（如 qtclass provider）可使用 `SERVICE_TOKEN` 配置的静态凭据，通过 `X-Service-Token`（或 `Authorization: Bearer`）调用；中间件按常量时间比较后映射为 `provider` 角色，不需要共享 `SECRET_KEY` 或 `ADMIN_TOKEN`。凭据错误仍返回 401，权限不足返回 403；空配置时不打开该通道。
+服务接入方（如 qtclass provider）使用 qtcloud-auth 服务账号通过 `grant_type=client_credentials` 签发的短期服务 JWT，以 `Authorization: Bearer` 调用；pay 校验 RS256 签名、`iss`（`AUTH_JWT_SERVICE_ISSUER`）、`aud`（`AUTH_JWT_SERVICE_AUDIENCE`，默认 `qtcloud-pay`）与 `exp`，并按服务 token 的 `scope=pay:provider` 映射 `provider` 角色；不再接受静态 `SERVICE_TOKEN` / `X-Service-Token`。凭据错误返回 401，权限不足返回 403。
 
 钱包读端点额外支持属主校验：qtcloud-auth JWT 验签通过后，`sub` 与 `customer_id` 匹配时，可读取 `GET /customers/{customer_id}/account`；按账户 ID 查询的自有读端点会先查账户归属，归属者匹配时可读取账户详情、流水、账单、优惠券、代金券列表，以及按自有账户过滤的转赠列表。转赠详情支持转赠双方属主读取。属主校验只覆盖读端点，不授予充值、退款、发券、转赠创建/审核、开户、删除、规则或权限管理能力；这些写端点仍走角色/权限表，空表 fail-closed。
 
@@ -22,13 +22,14 @@
 |------|------|------|
 | `SECRET_KEY` | 是 | 应用级密钥；缺失时启动失败 |
 | `ADMIN_TOKEN` | 否 | 系统级超管通道；为空时不能旁路权限 |
-| `SERVICE_TOKEN` | 否 | 服务接入方静态凭据（如 qtclass provider）；为空时关闭该凭据通道 |
 | `AUTH_JWT_PUBLIC_JWK` | 否 | qtcloud-auth 的 RS256 Public JWK/JWKS |
 | `AUTH_JWT_PUBLIC_PEM` | 否 | qtcloud-auth 的 PEM 公钥，本地兼容入口 |
-| `AUTH_JWT_ISSUER` | 否 | 校验 `iss` |
-| `AUTH_JWT_AUDIENCE` | 否 | 校验 `aud` |
+| `AUTH_JWT_ISSUER` | 否 | 用户 token `iss` 校验值（为空不校验） |
+| `AUTH_JWT_AUDIENCE` | 否 | 用户 token `aud` 校验值（为空不校验） |
+| `AUTH_JWT_SERVICE_ISSUER` | 否 | 服务 token `iss` 校验值，默认 `https://api.quanttide.com/qtcloud-auth` |
+| `AUTH_JWT_SERVICE_AUDIENCE` | 否 | 服务 token `aud` 校验值，默认 `qtcloud-pay` |
 
-当前生产接入 qtcloud-auth 时，`AUTH_JWT_ISSUER` 与 `AUTH_JWT_AUDIENCE` 必须保持为空：qtcloud-auth 当前 access token 无 `iss`，且 `aud` 为客户端 ID `qtcloud-auth`，误配任一值都会导致全部合法用户 token 被支付服务拒绝。
+当前生产接入 qtcloud-auth 时，`AUTH_JWT_ISSUER` 与 `AUTH_JWT_AUDIENCE` 必须保持为空：qtcloud-auth 当前用户 access token 无 `iss`，且 `aud` 为客户端 ID `qtcloud-auth`，误配任一值都会导致全部合法用户 token 被支付服务拒绝。服务 token 单独走 `AUTH_JWT_SERVICE_ISSUER` / `AUTH_JWT_SERVICE_AUDIENCE`，与用户 token 校验互不影响；带 `scope=pay:provider` 的 token 才按服务身份处理。
 
 `SECRET_KEY` 必须使用强随机值并放在 GitHub 仓库级 secret；密码本单独表格记录：系统 `qtcloud-pay`、用途 `provider SECRET_KEY`、存储位置 `GitHub secret SECRET_KEY`。如执行人无密码本权限，汇报标注“待黎想登记”。
 
@@ -41,7 +42,7 @@
 | `viewer` | 账户、转赠、订单、对账、规则只读，以及渠道查询 |
 | `provider` | 服务接入方：账户查建/读、订单读写、发券、渠道支付/查询、对账只读 |
 
-权限表随 `app.Open` 自动迁移并初始化默认角色。用户标识使用 qtcloud-auth JWT 的 `sub`，也兼容 `user_id` / `customer_id`；服务端凭据使用 `SECRET_KEY` 签发，`sub` 同样作为权限主体。账号中心钱包回归约定为 auth `sub` 等于 pay `customer_id`，开户与属主校验均按该口径处理。
+权限表随 `app.Open` 自动迁移并初始化默认角色。用户标识使用 qtcloud-auth JWT 的 `sub`，也兼容 `user_id` / `customer_id`；服务 token 使用 `scope=pay:provider` 映射 `provider` 角色，服务端短期凭据仍可用 `SECRET_KEY` 签发，`sub` 同样作为权限主体。账号中心钱包回归约定为 auth `sub` 等于 pay `customer_id`，开户与属主校验均按该口径处理。
 
 ## 管理 API
 

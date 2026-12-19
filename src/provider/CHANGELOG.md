@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## [0.1.0-alpha.18] - 2026-12-19
+
+### Removed
+
+- 下线 `SERVICE_TOKEN` 静态服务凭据与 `X-Service-Token` 通道：删除 `SERVICE_TOKEN` 配置、常量时间匹配分支及 Terraform / 工作流 secret
+
+### Added
+
+- 接入 qtcloud-auth 服务账号 token：校验 RS256 签名、`iss`（`AUTH_JWT_SERVICE_ISSUER`，默认 `https://api.quanttide.com/qtcloud-auth`）、`aud`（`AUTH_JWT_SERVICE_AUDIENCE`，默认 `qtcloud-pay`）、`exp` 与 `scope`；带 `scope=pay:provider` 的 token 映射 `provider` 角色
+- 用户 token 与服务 token 分离校验：用户 token 仍按 `AUTH_JWT_ISSUER` / `AUTH_JWT_AUDIENCE`（默认空）校验，服务 token 使用独立配置，互不影响
+
+### Changed
+
+- Terraform 与 GitHub Actions 移除 `service_token` 注入，新增 `auth_jwt_service_issuer` / `auth_jwt_service_audience` 变量并注入 FC；同步 README、`docs/security.md` 与 ROADMAP
+
 ## [0.1.0-alpha.17] - 2026-12-19
 
 ### Added

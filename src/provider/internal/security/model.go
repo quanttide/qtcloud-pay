@@ -8,6 +8,8 @@ const (
 	RoleViewer   = "viewer"
 	RoleProvider = "provider"
 
+	ScopePayProvider = "pay:provider"
+
 	PermissionAll = "*:*"
 
 	PermAccountRead    = "account:read"

@@ -32,9 +32,9 @@
 - [ ] `Logging` 增加 recover 与 request ID
 - [ ] AutoMigrate 生产 schema 版本化
 - [ ] 渠道下单/查询落 `order` 表（与 T5 一并设计）
-- [ ] 下线 `SERVICE_TOKEN` 静态服务凭据：删除 `SERVICE_TOKEN` / `X-Service-Token` 中间件分支与常量时间匹配、静态 `provider` 角色映射、Terraform/工作流 secret、README / `docs/security.md` 与相关测试
-- [ ] 接入 qtcloud-auth 服务账号 token：校验 RS256 签名与 `iss` / `aud` / `exp` / `scope`，由服务 token 的 scope（如 `pay:provider`）映射 `provider` 权限；复用现有 `AUTH_JWT_PUBLIC_JWK` / `AUTH_JWT_PUBLIC_PEM`，补 JWKS 轮换与 fail-closed 测试
-- [ ] 保持用户 token 与服务 token 隔离：现有用户 access token 的 `aud` 口径不变，避免误配 `AUTH_JWT_ISSUER` / `AUTH_JWT_AUDIENCE` 拒绝全部用户 token
+- [x] 下线 `SERVICE_TOKEN` 静态服务凭据：删除 `SERVICE_TOKEN` / `X-Service-Token` 中间件分支与常量时间匹配、静态 `provider` 角色映射、Terraform/工作流 secret、README / `docs/security.md` 与相关测试
+- [x] 接入 qtcloud-auth 服务账号 token：校验 RS256 签名与 `iss` / `aud` / `exp` / `scope`，由服务 token 的 scope（如 `pay:provider`）映射 `provider` 权限；复用现有 `AUTH_JWT_PUBLIC_JWK` / `AUTH_JWT_PUBLIC_PEM`，补 JWKS 轮换与 fail-closed 测试
+- [x] 保持用户 token 与服务 token 隔离：现有用户 access token 的 `aud` 口径不变，避免误配 `AUTH_JWT_ISSUER` / `AUTH_JWT_AUDIENCE` 拒绝全部用户 token
 
 ### Added — 能力补齐（原 v0.2.0 计划）
 
@@ -50,7 +50,7 @@
 - [ ] 契约收口：补齐并冻结 qtclass 接入所需文档与验收样例（账户查建、只读钱包、订单/支付、回调、错误码、金额单位、幂等键、服务身份与服务 token）
 - [x] 账户查建幂等：按 `customer_id = sub` 提供稳定的查询/创建口径（`POST /customers/{customer_id}/account`，并发创建不产生重复账户）
 - [ ] 订单定价权威：`POST /orders` 按 `product_id` 从服务端商品价目取价校验，不接受客户端任意 `amount`（与 T1 联动）
-- [ ] 服务身份与权限：下线 `SERVICE_TOKEN` 静态凭据，改由 qtcloud-auth 服务账号 `client_credentials` 签发的短期服务 JWT 映射 `provider` 最小权限角色；`X-Admin-Token` 仅服务端使用且 fail-closed
+- [x] 服务身份与权限：下线 `SERVICE_TOKEN` 静态凭据，改由 qtcloud-auth 服务账号 `client_credentials` 签发的短期服务 JWT 映射 `provider` 最小权限角色；`X-Admin-Token` 仅服务端使用且 fail-closed
 - [ ] 服务 token 联调：qtclass provider 以 `QTCLOUD_PAY_API_BASE` + `client_credentials` 调通钱包/订单/发券与对账只读
 - [ ] 课堂场景验收：扩展 `internal/itest/qtclass_test.go` 至真实渠道回调入账、属主读取、服务身份与服务 token 与对账链路
 

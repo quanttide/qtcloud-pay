@@ -152,7 +152,7 @@ make docker-down  # 停止
 
 ### 鉴权
 
-生产入口强制要求 `SECRET_KEY`。除 `GET /healthz` 外，账本、支付渠道、对账、规则管理和权限管理 API 均需 `Authorization: Bearer {token}`、`X-Service-Token` 或匹配的 `X-Admin-Token`；匿名为 401，已认证无权限为 403。`SERVICE_TOKEN` 用于服务接入方（映射 `provider` 角色），角色和权限矩阵见 [docs/security.md](docs/security.md)。
+生产入口强制要求 `SECRET_KEY`。除 `GET /healthz` 外，账本、支付渠道、对账、规则管理和权限管理 API 均需 `Authorization: Bearer {token}` 或匹配的 `X-Admin-Token`；匿名为 401，已认证无权限为 403。服务接入方使用 qtcloud-auth `client_credentials` 签发的短期服务 JWT，`scope=pay:provider` 映射 `provider` 角色，角色和权限矩阵见 [docs/security.md](docs/security.md)。
 
 ## 测试
 

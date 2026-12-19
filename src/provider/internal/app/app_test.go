@@ -87,7 +87,7 @@ func TestBuildHandler_PermissionMatrix(t *testing.T) {
 	if err := secStore.SetUserRoles(context.Background(), "operator-user", []string{security.RoleOperator}); err != nil {
 		t.Fatal(err)
 	}
-	verifier, err := security.NewTokenVerifier("test-secret-key", "", "", "", "")
+	verifier, err := security.NewTokenVerifier("test-secret-key", "", "", "", "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestBuildHandler_AdminTokenBypassAndBadSecret(t *testing.T) {
 	if _, err := BuildHandler(db, "", SecurityConfig{}); err == nil {
 		t.Fatal("expected missing SECRET_KEY error")
 	}
-	verifier, err := security.NewTokenVerifier("right-secret", "", "", "", "")
+	verifier, err := security.NewTokenVerifier("right-secret", "", "", "", "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -536,17 +536,46 @@ func signRS256TestToken(t *testing.T, key *rsa.PrivateKey, subject string) strin
 	return body + "." + base64.RawURLEncoding.EncodeToString(sig)
 }
 
+func signRS256ServiceToken(t *testing.T, key *rsa.PrivateKey, subject, issuer, audience, scope string, exp time.Time) string {
+	t.Helper()
+	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`))
+	payload, err := json.Marshal(map[string]any{
+		"sub":   subject,
+		"iss":   issuer,
+		"aud":   audience,
+		"scope": scope,
+		"iat":   time.Now().Add(-time.Minute).Unix(),
+		"exp":   exp.Unix(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := header + "." + base64.RawURLEncoding.EncodeToString(payload)
+	sum := sha256.Sum256([]byte(body))
+	sig, err := rsa.SignPKCS1v15(rand.Reader, key, crypto.SHA256, sum[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return body + "." + base64.RawURLEncoding.EncodeToString(sig)
+}
+
 var _ = filepath.Join
 
-func TestBuildHandler_ServiceTokenProviderRole(t *testing.T) {
+func TestBuildHandler_AuthServiceTokenProviderRole(t *testing.T) {
 	db, err := Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
 	handler, err := BuildHandler(db, "", SecurityConfig{
-		SecretKey:    "test-secret-key",
-		AdminToken:   "admin-token",
-		ServiceToken: "provider-token",
+		SecretKey:           "test-secret-key",
+		AdminToken:          "admin-token",
+		AuthPublicJWK:       testRSAJWK(&key.PublicKey),
+		AuthServiceIssuer:   "https://idp.test",
+		AuthServiceAudience: "qtcloud-pay",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -554,40 +583,48 @@ func TestBuildHandler_ServiceTokenProviderRole(t *testing.T) {
 	ts := httptest.NewServer(handler)
 	defer ts.Close()
 
-	// 服务凭据可重置钱包（provider 角色 account:write）
-	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/customers/cust_provider/account", nil)
-	req.Header.Set("X-Service-Token", "provider-token")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("ensure account status = %d, want 201", resp.StatusCode)
-	}
-
-	// 服务凭据无权访问权限管理
-	req2, _ := http.NewRequest(http.MethodGet, ts.URL+"/admin/security/permissions", nil)
-	req2.Header.Set("X-Service-Token", "provider-token")
-	resp2, err := http.DefaultClient.Do(req2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp2.Body.Close()
-	if resp2.StatusCode != http.StatusForbidden {
-		t.Fatalf("admin endpoint status = %d, want 403", resp2.StatusCode)
+	status := func(method, path, headerName, headerValue string) int {
+		t.Helper()
+		req, _ := http.NewRequest(method, ts.URL+path, nil)
+		if headerName != "" {
+			req.Header.Set(headerName, headerValue)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
 	}
 
-	// 错误服务凭据 → 401
-	req3, _ := http.NewRequest(http.MethodPost, ts.URL+"/customers/cust_x/account", nil)
-	req3.Header.Set("X-Service-Token", "wrong-token")
-	resp3, err := http.DefaultClient.Do(req3)
-	if err != nil {
-		t.Fatal(err)
+	serviceToken := signRS256ServiceToken(t, key, "qtclass-provider", "https://idp.test", "qtcloud-pay", "pay:provider", time.Now().Add(time.Hour))
+	if got := status(http.MethodPost, "/customers/cust_provider/account", "Authorization", "Bearer "+serviceToken); got != http.StatusCreated {
+		t.Fatalf("ensure account status = %d, want 201", got)
 	}
-	resp3.Body.Close()
-	if resp3.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("wrong service token status = %d, want 401", resp3.StatusCode)
+	if got := status(http.MethodGet, "/admin/security/permissions", "Authorization", "Bearer "+serviceToken); got != http.StatusForbidden {
+		t.Fatalf("admin endpoint status = %d, want 403", got)
+	}
+	// 静态 X-Service-Token 已下线，必须忽略。
+	if got := status(http.MethodPost, "/customers/cust_x/account", "X-Service-Token", serviceToken); got != http.StatusUnauthorized {
+		t.Fatalf("x-service-token status = %d, want 401", got)
+	}
+	// 无 pay:provider scope 不授予 provider 权限。
+	noScope := signRS256ServiceToken(t, key, "svc", "https://idp.test", "qtcloud-pay", "other:scope", time.Now().Add(time.Hour))
+	if got := status(http.MethodPost, "/customers/cust_no_scope/account", "Authorization", "Bearer "+noScope); got != http.StatusForbidden {
+		t.Fatalf("no scope status = %d, want 403", got)
+	}
+	// 错误 audience / issuer / 过期 token 一律 401。
+	wrongAud := signRS256ServiceToken(t, key, "svc", "https://idp.test", "other-service", "pay:provider", time.Now().Add(time.Hour))
+	if got := status(http.MethodPost, "/customers/cust_bad_aud/account", "Authorization", "Bearer "+wrongAud); got != http.StatusUnauthorized {
+		t.Fatalf("wrong aud status = %d, want 401", got)
+	}
+	wrongIss := signRS256ServiceToken(t, key, "svc", "https://evil.test", "qtcloud-pay", "pay:provider", time.Now().Add(time.Hour))
+	if got := status(http.MethodPost, "/customers/cust_bad_iss/account", "Authorization", "Bearer "+wrongIss); got != http.StatusUnauthorized {
+		t.Fatalf("wrong iss status = %d, want 401", got)
+	}
+	expired := signRS256ServiceToken(t, key, "svc", "https://idp.test", "qtcloud-pay", "pay:provider", time.Now().Add(-time.Minute))
+	if got := status(http.MethodPost, "/customers/cust_expired/account", "Authorization", "Bearer "+expired); got != http.StatusUnauthorized {
+		t.Fatalf("expired status = %d, want 401", got)
 	}
 }
 
@@ -596,16 +633,23 @@ func TestBuildHandler_ProviderFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
 	handler, err := BuildHandler(db, "", SecurityConfig{
-		SecretKey:    "test-secret-key",
-		AdminToken:   "admin-token",
-		ServiceToken: "provider-token",
+		SecretKey:           "test-secret-key",
+		AdminToken:          "admin-token",
+		AuthPublicJWK:       testRSAJWK(&key.PublicKey),
+		AuthServiceIssuer:   "https://idp.test",
+		AuthServiceAudience: "qtcloud-pay",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ts := httptest.NewServer(handler)
 	defer ts.Close()
+	serviceToken := signRS256ServiceToken(t, key, "qtclass-provider", "https://idp.test", "qtcloud-pay", "pay:provider", time.Now().Add(time.Hour))
 
 	do := func(method, path, token, body string) (*http.Response, []byte) {
 		t.Helper()
@@ -616,7 +660,7 @@ func TestBuildHandler_ProviderFlow(t *testing.T) {
 		if token == "admin-token" {
 			req.Header.Set("X-Admin-Token", token)
 		} else if token != "" {
-			req.Header.Set("X-Service-Token", token)
+			req.Header.Set("Authorization", "Bearer "+token)
 		}
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
@@ -631,7 +675,7 @@ func TestBuildHandler_ProviderFlow(t *testing.T) {
 	}
 
 	// provider 角色：按 customer_id 幂等开户（第二次返回 200）
-	resp, raw := do(http.MethodPost, "/customers/stu-1/account", "provider-token", "")
+	resp, raw := do(http.MethodPost, "/customers/stu-1/account", serviceToken, "")
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("ensure account status = %d body=%s", resp.StatusCode, raw)
 	}
@@ -641,7 +685,7 @@ func TestBuildHandler_ProviderFlow(t *testing.T) {
 	if err := json.Unmarshal(raw, &acc); err != nil || acc.ID == "" {
 		t.Fatalf("account body = %s", raw)
 	}
-	resp, _ = do(http.MethodPost, "/customers/stu-1/account", "provider-token", "")
+	resp, _ = do(http.MethodPost, "/customers/stu-1/account", serviceToken, "")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("ensure account again status = %d", resp.StatusCode)
 	}
@@ -655,36 +699,36 @@ func TestBuildHandler_ProviderFlow(t *testing.T) {
 
 	// provider 角色：钱包查账
 	for _, path := range []string{"/accounts/" + acc.ID, "/accounts/" + acc.ID + "/transactions", "/accounts/" + acc.ID + "/coupons", "/accounts/" + acc.ID + "/vouchers"} {
-		resp, raw = do(http.MethodGet, path, "provider-token", "")
+		resp, raw = do(http.MethodGet, path, serviceToken, "")
 		if resp.StatusCode != http.StatusOK {
 			t.Fatalf("GET %s status = %d body=%s", path, resp.StatusCode, raw)
 		}
 	}
 
 	// provider 角色：下单结算与查单
-	resp, raw = do(http.MethodPost, "/orders", "provider-token",
+	resp, raw = do(http.MethodPost, "/orders", serviceToken,
 		`{"order_id":"O-1","account_id":"`+acc.ID+`","customer_id":"stu-1","scope":"course","amount":{"amount":5000,"currency":"CNY"}}`)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("settle status = %d body=%s", resp.StatusCode, raw)
 	}
-	resp, raw = do(http.MethodGet, "/orders/O-1", "provider-token", "")
+	resp, raw = do(http.MethodGet, "/orders/O-1", serviceToken, "")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("get order status = %d body=%s", resp.StatusCode, raw)
 	}
 
 	// provider 角色：发券
-	resp, raw = do(http.MethodPost, "/accounts/"+acc.ID+"/coupons", "provider-token",
+	resp, raw = do(http.MethodPost, "/accounts/"+acc.ID+"/coupons", serviceToken,
 		`{"type":"discount","rate":90,"scope":"course","expires_at":"2030-01-01T00:00:00Z","count":1,"batch_no":"b1"}`)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("issue coupon status = %d body=%s", resp.StatusCode, raw)
 	}
 
 	// provider 角色：对账只读可用、权限管理不可用
-	resp, raw = do(http.MethodGet, "/reconcile/consistency", "provider-token", "")
+	resp, raw = do(http.MethodGet, "/reconcile/consistency", serviceToken, "")
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("reconcile status = %d body=%s", resp.StatusCode, raw)
 	}
-	resp, _ = do(http.MethodGet, "/admin/security/permissions", "provider-token", "")
+	resp, _ = do(http.MethodGet, "/admin/security/permissions", serviceToken, "")
 	if resp.StatusCode != http.StatusForbidden {
 		t.Fatalf("admin security status = %d, want 403", resp.StatusCode)
 	}

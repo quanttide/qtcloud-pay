@@ -76,13 +76,6 @@ variable "secret_key" {
   sensitive   = true
 }
 
-variable "service_token" {
-  description = "服务接入方静态凭据（SERVICE_TOKEN），映射 provider 角色；为空时关闭该通道"
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
 variable "auth_jwt_public_jwk" {
   description = "qtcloud-auth JWT 公钥 JWK/JWKS。配置后服务端可校验账号系统签发的 RS256 JWT；为空时仍依赖 SECRET_KEY 服务端凭据与 ADMIN_TOKEN"
   type        = string
@@ -100,4 +93,16 @@ variable "auth_jwt_audience" {
   description = "qtcloud-auth JWT aud 校验值；为空则不校验 audience"
   type        = string
   default     = ""
+}
+
+variable "auth_jwt_service_issuer" {
+  description = "服务 token iss 校验值（AUTH_JWT_SERVICE_ISSUER）；默认对齐 qtcloud-auth 对外 issuer"
+  type        = string
+  default     = "https://api.quanttide.com/qtcloud-auth"
+}
+
+variable "auth_jwt_service_audience" {
+  description = "服务 token aud 校验值（AUTH_JWT_SERVICE_AUDIENCE），对齐 qtcloud-pay 服务标识"
+  type        = string
+  default     = "qtcloud-pay"
 }
