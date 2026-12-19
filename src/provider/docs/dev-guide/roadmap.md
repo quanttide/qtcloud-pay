@@ -45,6 +45,13 @@
 - [ ] **T5** 支付回调自动入账——`channel` 回调（`ParseNotify`/`VerifyNotify`）→ `transaction.Append`（type=recharge，幂等键=渠道交易号）
 - [ ] 规则引擎行模型扩展：一对一咨询职级档位、超额申请流程配额若进入自动计费，扩展 `BillingRule` 行模型
 
+### 客户端接入（studio / cli）
+
+- [ ] 客户端鉴权适配：核对用户 JWT 的 `sub` 与角色（auth claims / pay 权限表）可驱动 Studio / CLI 的运营操作（`admin` / `operator` / `viewer` 权限映射）；补齐缺失的角色映射或初始化文档；`X-Admin-Token` 保留为服务端紧急运维通道，不向 Studio / CLI 分发
+- [ ] 身份隔离：Studio / CLI 只使用用户 JWT 或显式运维 token，不复用 `scope=pay:provider` 服务账号调用管理 / 运营接口；同步文档与测试
+- [ ] 客户端接口核对：确认 Studio / CLI 所需账户查建与钱包、流水、券 / 代金券、订单、支付 / 查询、退款、对账端点均经 `/qtcloud-pay` 网关可达，错误码与 `Idempotency-Key` 口径写入 API 文档
+- [ ] 服务端地址环境变量口径与客户端统一为 `QTCLOUD_PAY_API_BASE`，同步 README 与部署说明
+
 ### qtclass 接入
 
 - [ ] 契约收口：补齐并冻结 qtclass 接入所需文档与验收样例（账户查建、只读钱包、订单/支付、回调、错误码、金额单位、幂等键、服务身份与服务 token）
