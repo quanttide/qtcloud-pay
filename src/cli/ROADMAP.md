@@ -26,3 +26,9 @@
 
 - [x] 测试：mock 服务端覆盖用户 token、`client_credentials` 换取与刷新、401 重试、幂等键、错误映射与 token 脱敏
 - [x] 更新 `--help`、README、AGENTS 与 CHANGELOG
+
+### Added（课堂消费与实践领券，规划中）
+
+- [ ] 商品与定价：provider T1 落地后新增 `products` 查询/管理命令，`orders create` 支持 `--product-id` 由服务端取价（不再要求客户端传金额）
+- [ ] 代金券发放元数据：`vouchers issue` 支持发行渠道/奖励类型/业务关联参数（与 provider 发券字段同步），沿用 `--batch-no` 幂等
+- [ ] 实践发券脚本样例：按交付单批量发券的 `--json` 用法与验收说明（批次号规范与 qtclass provider 一致）

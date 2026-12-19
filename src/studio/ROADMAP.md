@@ -25,3 +25,10 @@
 
 - [x] 单元、组件与 API 客户端测试覆盖各页面加载、提交、权限提示与错误态
 - [x] 更新 `doc/index.md`、README 与 CHANGELOG
+
+### Added（课堂消费与实践领券，规划中）
+
+- [ ] 商品与定价页：provider T1 落地后展示/维护课堂商品与价格（若定价权威归 pay）；否则只读展示 qtclass 价格来源
+- [ ] 发券表单补齐：按 `customer_id` 查建账户、支持 `scope` / `product_id` / `note` / 发行来源与奖励类型字段，批次号幂等提示
+- [ ] 订单列表接实时 API：`order_list_screen.dart` 当前读取静态 ContractStore，待 provider 订单列表端点就绪后改走 `PayApi` 并支持按账户/时间筛选
+- [ ] 测试与文档：覆盖发券幂等、403、订单列表实时加载与错误态
