@@ -76,6 +76,13 @@ variable "secret_key" {
   sensitive   = true
 }
 
+variable "service_token" {
+  description = "服务接入方静态凭据（SERVICE_TOKEN），映射 provider 角色；为空时关闭该通道"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
 variable "auth_jwt_public_jwk" {
   description = "qtcloud-auth JWT 公钥 JWK/JWKS。配置后服务端可校验账号系统签发的 RS256 JWT；为空时仍依赖 SECRET_KEY 服务端凭据与 ADMIN_TOKEN"
   type        = string

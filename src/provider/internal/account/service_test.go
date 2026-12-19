@@ -84,6 +84,23 @@ func TestCreate_Exists(t *testing.T) {
 	}
 }
 
+func TestEnsure(t *testing.T) {
+	svc, _ := newService(t)
+	ctx := context.Background()
+
+	acc, created, err := svc.Ensure(ctx, "cust_ensure")
+	if err != nil || !created || acc.CustomerID != "cust_ensure" {
+		t.Fatalf("Ensure first = %+v, created=%v, err=%v", acc, created, err)
+	}
+	again, created, err := svc.Ensure(ctx, "cust_ensure")
+	if err != nil || created || again.ID != acc.ID {
+		t.Fatalf("Ensure again = %+v, created=%v, err=%v", again, created, err)
+	}
+	if _, _, err := svc.Ensure(ctx, "  "); err == nil {
+		t.Error("Ensure(empty customer) should error")
+	}
+}
+
 func TestCreate_DBError(t *testing.T) {
 	svc, db := newService(t)
 	closeDB(t, db)

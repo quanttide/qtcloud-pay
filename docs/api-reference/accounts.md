@@ -21,6 +21,22 @@ Content-Type: application/json
 
 错误：`409`（customer_id 已存在）、`400`（请求体非法）。
 
+## 按客户标识幂等查建账户
+
+服务接入方（如 qtclass provider）用身份 `sub` 初始化钱包时使用：已存在返回既有账户（200），不存在则创建（201）。
+
+```http
+POST /customers/{customer_id}/account
+```
+
+成功响应（200 / 201）：
+
+```json
+{"id": "acc_3f2a...", "customer_id": "stu-1001", "balance": {"amount": 0, "currency": "CNY"}, "created_at": "...", "updated_at": "..."}
+```
+
+并发创建由 `customer_id` 唯一索引兜底，不产生重复账户；`customer_id` 为空回 400。
+
 ## 查询账户与余额
 
 ```http

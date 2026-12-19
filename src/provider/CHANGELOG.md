@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## [0.1.0-alpha.17] - 2026-12-19
+
+### Added
+
+- `POST /customers/{customer_id}/account`：按 `customer_id` 幂等查建账户（已存在 `200` / 新建 `201`），供 qtclass 等接入方按身份 `sub` 初始化钱包；`account.customer_id` 增加唯一索引，并发创建不产生重复账户。
+- `SERVICE_TOKEN` 静态服务凭据与 `provider` 角色：服务方以 `X-Service-Token` 或 `Authorization: Bearer` 调用，获得账户查建/只读、订单读写、发券、渠道支付/查询、对账只读权限；`X-Admin-Token` 仍为管理通道，fail-closed。
+
+### Changed
+
+- 权限中间件支持 `SERVICE_TOKEN` 常量时间匹配；`provider` 角色权限初始化到默认角色矩阵。
+- 支付渠道 API（`/pay`、`/query/{order_id}`、`/refund`）JSON 字段统一为 snake_case（`order_id` / `amount` / `subject` / `notify_url` / `return_url` / `metadata` 等），对齐接入契约。
+
 ## [0.1.0-alpha.16] - 2026-12-14
 
 ### 变更

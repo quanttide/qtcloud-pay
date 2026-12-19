@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -53,6 +54,34 @@ func (s *Service) Create(ctx context.Context, customerID string) (*Account, erro
 		return nil, err
 	}
 	return a, nil
+}
+
+// Ensure 按 customer_id 幂等查建账户：存在返回既有账户（created=false），
+// 不存在则创建（created=true）；并发创建由 customer_id 唯一索引兜底。
+func (s *Service) Ensure(ctx context.Context, customerID string) (*Account, bool, error) {
+	customerID = strings.TrimSpace(customerID)
+	if customerID == "" {
+		return nil, false, errors.New("account: customer id required")
+	}
+	existing, err := s.GetByCustomer(ctx, customerID)
+	if err == nil {
+		return existing, false, nil
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return nil, false, err
+	}
+	acc, err := s.Create(ctx, customerID)
+	if err == nil {
+		return acc, true, nil
+	}
+	if errors.Is(err, ErrExists) {
+		existing, getErr := s.GetByCustomer(ctx, customerID)
+		if getErr == nil {
+			return existing, false, nil
+		}
+		return nil, false, getErr
+	}
+	return nil, false, err
 }
 
 // Get 查询账户与余额。

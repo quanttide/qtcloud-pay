@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"io"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -395,7 +396,7 @@ func TestBuildMux_AlipayChannel(t *testing.T) {
 
 	// 渠道路由已挂载：/pay 返回 200（PagePay 无需出网）
 	body, _ := json.Marshal(map[string]any{
-		"OrderID": "ORD-1", "Amount": 99.99, "Subject": "课程",
+		"order_id": "ORD-1", "amount": 99.99, "subject": "课程",
 	})
 	resp, err := http.Post(ts.URL+"/pay", "application/json", bytes.NewReader(body))
 	if err != nil {
@@ -536,3 +537,155 @@ func signRS256TestToken(t *testing.T, key *rsa.PrivateKey, subject string) strin
 }
 
 var _ = filepath.Join
+
+func TestBuildHandler_ServiceTokenProviderRole(t *testing.T) {
+	db, err := Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := BuildHandler(db, "", SecurityConfig{
+		SecretKey:    "test-secret-key",
+		AdminToken:   "admin-token",
+		ServiceToken: "provider-token",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(handler)
+	defer ts.Close()
+
+	// 服务凭据可重置钱包（provider 角色 account:write）
+	req, _ := http.NewRequest(http.MethodPost, ts.URL+"/customers/cust_provider/account", nil)
+	req.Header.Set("X-Service-Token", "provider-token")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("ensure account status = %d, want 201", resp.StatusCode)
+	}
+
+	// 服务凭据无权访问权限管理
+	req2, _ := http.NewRequest(http.MethodGet, ts.URL+"/admin/security/permissions", nil)
+	req2.Header.Set("X-Service-Token", "provider-token")
+	resp2, err := http.DefaultClient.Do(req2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp2.Body.Close()
+	if resp2.StatusCode != http.StatusForbidden {
+		t.Fatalf("admin endpoint status = %d, want 403", resp2.StatusCode)
+	}
+
+	// 错误服务凭据 → 401
+	req3, _ := http.NewRequest(http.MethodPost, ts.URL+"/customers/cust_x/account", nil)
+	req3.Header.Set("X-Service-Token", "wrong-token")
+	resp3, err := http.DefaultClient.Do(req3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp3.Body.Close()
+	if resp3.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("wrong service token status = %d, want 401", resp3.StatusCode)
+	}
+}
+
+func TestBuildHandler_ProviderFlow(t *testing.T) {
+	db, err := Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := BuildHandler(db, "", SecurityConfig{
+		SecretKey:    "test-secret-key",
+		AdminToken:   "admin-token",
+		ServiceToken: "provider-token",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(handler)
+	defer ts.Close()
+
+	do := func(method, path, token, body string) (*http.Response, []byte) {
+		t.Helper()
+		req, err := http.NewRequest(method, ts.URL+path, bytes.NewReader([]byte(body)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if token == "admin-token" {
+			req.Header.Set("X-Admin-Token", token)
+		} else if token != "" {
+			req.Header.Set("X-Service-Token", token)
+		}
+		if body != "" {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return resp, raw
+	}
+
+	// provider 角色：按 customer_id 幂等开户（第二次返回 200）
+	resp, raw := do(http.MethodPost, "/customers/stu-1/account", "provider-token", "")
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("ensure account status = %d body=%s", resp.StatusCode, raw)
+	}
+	var acc struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(raw, &acc); err != nil || acc.ID == "" {
+		t.Fatalf("account body = %s", raw)
+	}
+	resp, _ = do(http.MethodPost, "/customers/stu-1/account", "provider-token", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("ensure account again status = %d", resp.StatusCode)
+	}
+
+	// 充值由管理通道记额度
+	resp, raw = do(http.MethodPost, "/accounts/"+acc.ID+"/recharges", "admin-token",
+		`{"amount":{"amount":10000,"currency":"CNY"},"voucher_no":"v1"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("recharge status = %d body=%s", resp.StatusCode, raw)
+	}
+
+	// provider 角色：钱包查账
+	for _, path := range []string{"/accounts/" + acc.ID, "/accounts/" + acc.ID + "/transactions", "/accounts/" + acc.ID + "/coupons", "/accounts/" + acc.ID + "/vouchers"} {
+		resp, raw = do(http.MethodGet, path, "provider-token", "")
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s status = %d body=%s", path, resp.StatusCode, raw)
+		}
+	}
+
+	// provider 角色：下单结算与查单
+	resp, raw = do(http.MethodPost, "/orders", "provider-token",
+		`{"order_id":"O-1","account_id":"`+acc.ID+`","customer_id":"stu-1","scope":"course","amount":{"amount":5000,"currency":"CNY"}}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("settle status = %d body=%s", resp.StatusCode, raw)
+	}
+	resp, raw = do(http.MethodGet, "/orders/O-1", "provider-token", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("get order status = %d body=%s", resp.StatusCode, raw)
+	}
+
+	// provider 角色：发券
+	resp, raw = do(http.MethodPost, "/accounts/"+acc.ID+"/coupons", "provider-token",
+		`{"type":"discount","rate":90,"scope":"course","expires_at":"2030-01-01T00:00:00Z","count":1,"batch_no":"b1"}`)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("issue coupon status = %d body=%s", resp.StatusCode, raw)
+	}
+
+	// provider 角色：对账只读可用、权限管理不可用
+	resp, raw = do(http.MethodGet, "/reconcile/consistency", "provider-token", "")
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("reconcile status = %d body=%s", resp.StatusCode, raw)
+	}
+	resp, _ = do(http.MethodGet, "/admin/security/permissions", "provider-token", "")
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("admin security status = %d, want 403", resp.StatusCode)
+	}
+}

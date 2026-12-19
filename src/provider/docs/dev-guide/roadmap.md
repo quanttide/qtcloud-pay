@@ -2,7 +2,7 @@
 
 按版本组织，只列直接需要落实到代码的事项。权威路线图见[域级路线图](../../../../../../data/roadmap/platform/provider.md)。
 
-当前版本线：`0.1.0`（已发布至 `0.1.0-alpha.16`）。**全部待办归 `0.1.0`**，不再单列 v0.2.0。
+当前版本线：`0.1.0`（已发布至 `0.1.0-alpha.17`）。**全部待办归 `0.1.0`**，不再单列 v0.2.0。
 
 ## 已交付基础
 
@@ -44,9 +44,9 @@
 ### qtclass 接入
 
 - [ ] 契约收口：补齐并冻结 qtclass 接入所需文档与验收样例（账户查建、只读钱包、订单/支付、回调、错误码、金额单位、幂等键、服务凭据）
-- [ ] 账户查建幂等：按 `customer_id = sub` 提供稳定的查询/创建口径，并发创建不产生重复账户（当前 `GET /customers/{customer_id}/account` 可查、`POST /accounts` 冲突返回 409）
+- [x] 账户查建幂等：按 `customer_id = sub` 提供稳定的查询/创建口径（`POST /customers/{customer_id}/account`，并发创建不产生重复账户）
 - [ ] 订单定价权威：`POST /orders` 按 `product_id` 从服务端商品价目取价校验，不接受客户端任意 `amount`（与 T1 联动）
-- [ ] 服务凭据与权限：为 qtclass provider 签发最小权限服务凭据，验证 `X-Admin-Token` 仅服务端使用且 fail-closed
+- [x] 服务凭据与权限：`SERVICE_TOKEN` 静态服务凭据映射 `provider` 最小权限角色；`X-Admin-Token` 仅服务端使用且 fail-closed
 - [ ] 课堂场景验收：扩展 `internal/itest/qtclass_test.go` 至真实渠道回调入账、属主读取、服务凭据与对账链路
 
 ### 待定决策

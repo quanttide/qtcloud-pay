@@ -1,6 +1,7 @@
 package security
 
 import (
+	"crypto/subtle"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,13 +18,25 @@ type routeRule struct {
 }
 
 type Middleware struct {
-	store      *Store
-	verifier   *TokenVerifier
-	adminToken string
+	store        *Store
+	verifier     *TokenVerifier
+	adminToken   string
+	serviceToken string
 }
 
-func NewMiddleware(store *Store, verifier *TokenVerifier, adminToken string) *Middleware {
-	return &Middleware{store: store, verifier: verifier, adminToken: strings.TrimSpace(adminToken)}
+// NewMiddleware 创建权限中间件。serviceTokens 可选：配置静态服务令牌（SERVICE_TOKEN），
+// 供服务端接入方使用 provider 角色，避免共享 SECRET_KEY 或 ADMIN_TOKEN。
+func NewMiddleware(store *Store, verifier *TokenVerifier, adminToken string, serviceTokens ...string) *Middleware {
+	serviceToken := ""
+	if len(serviceTokens) > 0 {
+		serviceToken = strings.TrimSpace(serviceTokens[0])
+	}
+	return &Middleware{
+		store:        store,
+		verifier:     verifier,
+		adminToken:   strings.TrimSpace(adminToken),
+		serviceToken: serviceToken,
+	}
 }
 
 func (m *Middleware) Wrap(next http.Handler) http.Handler {
@@ -42,10 +55,16 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 			httpapi.WriteError(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		claims, err := m.verifier.Verify(token)
-		if err != nil {
-			httpapi.WriteError(w, http.StatusUnauthorized, "unauthorized")
-			return
+		var claims *Claims
+		if m.serviceToken != "" && subtle.ConstantTimeCompare([]byte(token), []byte(m.serviceToken)) == 1 {
+			claims = &Claims{Subject: "service", Roles: []string{RoleProvider}}
+		} else {
+			verified, err := m.verifier.Verify(token)
+			if err != nil {
+				httpapi.WriteError(w, http.StatusUnauthorized, "unauthorized")
+				return
+			}
+			claims = verified
 		}
 		allowed, err := m.ownerReadAllowed(r, claims.Subject)
 		if err != nil {
@@ -199,6 +218,7 @@ var routeRules = []routeRule{
 	{method: http.MethodPost, prefix: "/accounts/", contains: "/refunds", permission: PermAccountWrite},
 	{method: http.MethodPost, exact: "/accounts", permission: PermAccountWrite},
 	{method: http.MethodGet, prefix: "/accounts/", permission: PermAccountRead},
+	{method: http.MethodPost, prefix: "/customers/", permission: PermAccountWrite},
 	{method: http.MethodGet, prefix: "/customers/", permission: PermAccountRead},
 	{method: http.MethodDelete, prefix: "/admin/accounts/", permission: PermAdminDelete},
 	{method: http.MethodPost, prefix: "/orders", permission: PermOrderWrite},

@@ -6,6 +6,7 @@ const (
 	RoleAdmin    = "admin"
 	RoleOperator = "operator"
 	RoleViewer   = "viewer"
+	RoleProvider = "provider"
 
 	PermissionAll = "*:*"
 
@@ -61,6 +62,7 @@ func InitialRoles() []Role {
 		{Name: RoleAdmin, Description: "全权限"},
 		{Name: RoleOperator, Description: "日常运营：充值、退款、发券、转赠审核、结算和查账，无删除与权限管理"},
 		{Name: RoleViewer, Description: "只读查账"},
+		{Name: RoleProvider, Description: "服务端接入方：钱包查账、下单结算、发券、渠道支付与对账只读"},
 	}
 }
 
@@ -70,5 +72,6 @@ func InitialRolePermissions() map[string][]string {
 		RoleAdmin:    {PermissionAll},
 		RoleOperator: {PermAccountRead, PermAccountWrite, PermCouponWrite, PermVoucherWrite, PermTransferRead, PermTransferWrite, PermTransferReview, PermTransferRefund, PermOrderRead, PermOrderWrite, PermReconcileRead, PermReconcileWrite, PermRuleRead, PermRuleWrite, PermChannelPay, PermChannelQuery, PermChannelRefund},
 		RoleViewer:   {PermAccountRead, PermTransferRead, PermOrderRead, PermReconcileRead, PermRuleRead, PermChannelQuery},
+		RoleProvider: {PermAccountRead, PermAccountWrite, PermOrderRead, PermOrderWrite, PermCouponWrite, PermVoucherWrite, PermChannelPay, PermChannelQuery, PermReconcileRead},
 	}
 }

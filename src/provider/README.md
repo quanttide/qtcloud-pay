@@ -125,6 +125,7 @@ make docker-down  # 停止
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | POST | `/accounts` | 创建账户 |
+| POST | `/customers/{customer_id}/account` | 按 `customer_id` 幂等查建账户（已存在 200 / 新建 201） |
 | POST | `/accounts/{id}/recharges` | 充值登记（对公打款入账，凭证号幂等） |
 | POST | `/accounts/{id}/refunds` | 退款登记（多退：对公退款出账，凭证号幂等，余额不足 422） |
 | GET | `/accounts/{id}` | 账户与余额 |
@@ -147,11 +148,11 @@ make docker-down  # 停止
 | GET | `/query/{order_id}` | 查询订单状态 |
 | POST | `/refund` | 申请退款 |
 
-金额单位：账本核心 API 的金额以**元**传输（两位小数数字，如 `99.99`），内部以整数分存储；`POST /reconcile/bank` 的 CSV 金额为分（`amount_cents`）。
+金额单位：账本核心 API 的金额为结构化 `money.Money`（`{"amount": 整数分, "currency": "CNY"}`），内部同样以整数分存储；渠道 `/pay` 的 `amount` 仍为元；`POST /reconcile/bank` 的 CSV 金额为分（`amount_cents`）。
 
 ### 鉴权
 
-生产入口强制要求 `SECRET_KEY`。除 `GET /healthz` 外，账本、支付渠道、对账、规则管理和权限管理 API 均需 `Authorization: Bearer {token}` 或匹配的 `X-Admin-Token`；匿名为 401，已认证无权限为 403。角色和权限矩阵见 [docs/security.md](docs/security.md)。
+生产入口强制要求 `SECRET_KEY`。除 `GET /healthz` 外，账本、支付渠道、对账、规则管理和权限管理 API 均需 `Authorization: Bearer {token}`、`X-Service-Token` 或匹配的 `X-Admin-Token`；匿名为 401，已认证无权限为 403。`SERVICE_TOKEN` 用于服务接入方（映射 `provider` 角色），角色和权限矩阵见 [docs/security.md](docs/security.md)。
 
 ## 测试
 

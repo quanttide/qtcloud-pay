@@ -64,6 +64,60 @@ func TestTransport_Create(t *testing.T) {
 	}
 }
 
+func TestTransport_EnsureByCustomer(t *testing.T) {
+	ts, _ := newTestServer(t)
+
+	resp := postJSONRaw(t, ts.URL+"/customers/cust_ensure/account", nil)
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("first status = %d, want 201", resp.StatusCode)
+	}
+	var first struct {
+		ID         string `json:"id"`
+		CustomerID string `json:"customer_id"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&first); err != nil {
+		t.Fatal(err)
+	}
+	if first.ID == "" || first.CustomerID != "cust_ensure" {
+		t.Fatalf("first = %+v", first)
+	}
+
+	resp2 := postJSONRaw(t, ts.URL+"/customers/cust_ensure/account", nil)
+	defer resp2.Body.Close()
+	if resp2.StatusCode != http.StatusOK {
+		t.Fatalf("second status = %d, want 200", resp2.StatusCode)
+	}
+	var second struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(resp2.Body).Decode(&second); err != nil {
+		t.Fatal(err)
+	}
+	if second.ID != first.ID {
+		t.Fatalf("second id = %q, want %q", second.ID, first.ID)
+	}
+}
+
+func postJSONRaw(t *testing.T, url string, body any) *http.Response {
+	t.Helper()
+	var reader *bytes.Reader
+	if body == nil {
+		reader = bytes.NewReader(nil)
+	} else {
+		b, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reader = bytes.NewReader(b)
+	}
+	resp, err := http.Post(url, "application/json", reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resp
+}
+
 func TestTransport_Create_BadJSON(t *testing.T) {
 	ts, _ := newTestServer(t)
 	resp, err := http.Post(ts.URL+"/accounts", "application/json", bytes.NewReader([]byte(`not-json`)))

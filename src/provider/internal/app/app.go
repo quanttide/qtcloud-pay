@@ -126,6 +126,7 @@ type SecurityConfig struct {
 	AuthIssuer    string
 	AuthAudience  string
 	AdminToken    string
+	ServiceToken  string
 }
 
 // LoadSecurityConfig 从环境变量加载安全配置。
@@ -137,6 +138,7 @@ func LoadSecurityConfig() SecurityConfig {
 		AuthIssuer:    os.Getenv("AUTH_JWT_ISSUER"),
 		AuthAudience:  os.Getenv("AUTH_JWT_AUDIENCE"),
 		AdminToken:    os.Getenv("ADMIN_TOKEN"),
+		ServiceToken:  os.Getenv("SERVICE_TOKEN"),
 	}
 }
 
@@ -152,7 +154,7 @@ func BuildHandler(db *gorm.DB, channelName string, cfg SecurityConfig) (http.Han
 	}
 	store := security.NewStore(db)
 	security.NewHandler(store, verifier).Register(mux)
-	return security.NewMiddleware(store, verifier, cfg.AdminToken).Wrap(mux), nil
+	return security.NewMiddleware(store, verifier, cfg.AdminToken, cfg.ServiceToken).Wrap(mux), nil
 }
 
 // handleHealth 提供只读健康检查，供 FC 部署后验收与监控探活使用。

@@ -31,6 +31,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /accounts/{id}/refunds", h.handleRefund)
 	mux.HandleFunc("GET /accounts/{id}", h.handleGet)
 	mux.HandleFunc("GET /customers/{customer_id}/account", h.handleGetByCustomer)
+	mux.HandleFunc("POST /customers/{customer_id}/account", h.handleEnsureByCustomer)
 	mux.HandleFunc("GET /accounts/{id}/transactions", h.handleTransactions)
 	mux.HandleFunc("DELETE /admin/accounts/{id}", h.handleAdminDelete)
 }
@@ -101,6 +102,26 @@ func toTxDTO(t transaction.Transaction) txDTO {
 		Amount: money.New(t.Amount, money.CNY), BalanceAfter: money.New(t.BalanceAfter, money.CNY),
 		OrderID: t.OrderID, Note: t.Note, CreatedAt: t.CreatedAt,
 	}
+}
+
+// handleEnsureByCustomer 按 customer_id 幂等查建账户（服务端接入方初始化钱包）。
+// 已存在返回 200，新建返回 201；并发创建不产生重复账户。
+func (h *Handler) handleEnsureByCustomer(w http.ResponseWriter, r *http.Request) {
+	customerID := strings.TrimSpace(r.PathValue("customer_id"))
+	if customerID == "" {
+		httpapi.WriteError(w, http.StatusBadRequest, "customer_id required")
+		return
+	}
+	acc, created, err := h.svc.Ensure(r.Context(), customerID)
+	if err != nil {
+		httpapi.WriteServiceError(w, err, errMapper)
+		return
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	httpapi.WriteJSON(w, status, toAccountDTO(acc))
 }
 
 func (h *Handler) handleCreate(w http.ResponseWriter, r *http.Request) {
