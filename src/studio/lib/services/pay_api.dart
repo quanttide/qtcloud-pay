@@ -57,14 +57,38 @@ class RechargeResult {
 /// - 错误响应统一 `{"error": "..."}`，按状态码抛 [ApiException]
 /// - 列表响应统一包装 `{"account_id", "transactions|coupons|vouchers"}`
 class PayApi {
-  PayApi({http.Client? client, this.baseUrl = 'http://localhost:8080'})
-    : _client = client ?? http.Client();
+  PayApi({
+    http.Client? client,
+    String? baseUrl,
+    this.token,
+    this.tokenProvider,
+  }) : _client = client ?? http.Client(),
+       baseUrl =
+           baseUrl ??
+           const String.fromEnvironment(
+             'QTCLOUD_PAY_API_BASE',
+             defaultValue: 'http://localhost:8080',
+           );
 
   final http.Client _client;
   final String baseUrl;
+  final String? token;
+  final String? Function()? tokenProvider;
+
+  String? get _token => tokenProvider?.call() ?? token;
 
   Uri _uri(String path, [Map<String, String>? query]) =>
       Uri.parse('$baseUrl$path').replace(queryParameters: query);
+
+  Map<String, String> _headers({bool json = false}) {
+    final headers = <String, String>{};
+    final current = _token;
+    if (current != null && current.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $current';
+    }
+    if (json) headers['Content-Type'] = 'application/json';
+    return headers;
+  }
 
   /// 发送请求并统一处理响应与错误。
   Future<Map<String, dynamic>> _request(
@@ -77,11 +101,11 @@ class PayApi {
     late http.Response resp;
     try {
       resp = switch (method) {
-        'GET' => await _client.get(uri),
+        'GET' => await _client.get(uri, headers: _headers()),
         'POST' => await _client.post(
           uri,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode(body),
+          headers: _headers(json: true),
+          body: jsonEncode(body ?? {}),
         ),
         _ => throw ArgumentError('unsupported method: $method'),
       };
@@ -120,9 +144,28 @@ class PayApi {
     return Account.fromJson(data);
   }
 
+  /// POST /customers/{customer_id}/account 幂等查建账户。
+  Future<Account> ensureAccountByCustomer(String customerId) async {
+    final data = await _request(
+      'POST',
+      '/customers/${Uri.encodeComponent(customerId)}/account',
+      body: const {},
+    );
+    return Account.fromJson(data);
+  }
+
   /// GET /accounts/{id} 账户与余额。
   Future<Account> getAccount(String accountId) async {
     final data = await _request('GET', '/accounts/$accountId');
+    return Account.fromJson(data);
+  }
+
+  /// GET /customers/{customer_id}/account 按客户查账户。
+  Future<Account> getAccountByCustomer(String customerId) async {
+    final data = await _request(
+      'GET',
+      '/customers/${Uri.encodeComponent(customerId)}/account',
+    );
     return Account.fromJson(data);
   }
 
@@ -187,11 +230,13 @@ class PayApi {
       body: {
         'type': type,
         'rate': ?rate,
-        'threshold': ?threshold,
-        'amount': ?amount,
+        'threshold': threshold == null
+            ? null
+            : {'amount': threshold, 'currency': 'CNY'},
+        'amount': amount == null ? null : {'amount': amount, 'currency': 'CNY'},
         'scope': scope,
         'product_id': ?productId,
-        'expires_at': expiresAt.toIso8601String(),
+        'expires_at': expiresAt.toUtc().toIso8601String(),
         'count': count,
         'batch_no': batchNo,
         'note': ?note,
@@ -225,10 +270,10 @@ class PayApi {
       'POST',
       '/accounts/$accountId/vouchers',
       body: {
-        'amount': amount,
+        'amount': {'amount': amount, 'currency': 'CNY'},
         'scope': scope,
         'product_id': ?productId,
-        'expires_at': expiresAt.toIso8601String(),
+        'expires_at': expiresAt.toUtc().toIso8601String(),
         'count': count,
         'batch_no': batchNo,
         'note': ?note,
@@ -273,7 +318,7 @@ class PayApi {
         'account_id': accountId,
         'product_id': ?productId,
         'scope': ?scope,
-        'amount': amount,
+        'amount': {'amount': amount, 'currency': 'CNY'},
       },
     );
     return Order.fromJson(data);
@@ -301,26 +346,75 @@ class PayApi {
   }
 
   /// POST /reconcile/bank 对公打款核对（上传银行流水 CSV）。
-  Future<BankReport> reconcileBankFile(String csv) async {
+  Future<Map<String, dynamic>> reconcileBankRaw(String csv) async {
     final uri = _uri('/reconcile/bank');
     late http.Response resp;
     try {
       resp = await _client.post(
         uri,
-        headers: {'Content-Type': 'text/csv'},
+        headers: {..._headers(), 'Content-Type': 'text/csv'},
         body: csv,
       );
     } catch (e) {
       throw ApiException(0, '无法连接服务端：$e');
     }
-    final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(resp.body) as Map<String, dynamic>;
+    } catch (_) {
+      throw ApiException(resp.statusCode, resp.body);
+    }
     if (resp.statusCode >= 400) {
       throw ApiException(
         resp.statusCode,
         (data['error'] as String?) ?? 'HTTP ${resp.statusCode}',
       );
     }
-    return BankReport.fromJson(data);
+    return data;
+  }
+
+  /// POST /reconcile/bank 对公打款核对（解析为 BankReport）。
+  Future<BankReport> reconcileBankFile(String csv) async {
+    return BankReport.fromJson(await reconcileBankRaw(csv));
+  }
+
+  /// POST /pay 发起支付（渠道 API 金额单位为元）。
+  Future<Map<String, dynamic>> channelPay({
+    required String orderId,
+    required double amountYuan,
+    String? subject,
+  }) async {
+    return _request(
+      'POST',
+      '/pay',
+      body: {
+        'order_id': orderId,
+        'amount': amountYuan,
+        'subject': ?subject,
+      },
+    );
+  }
+
+  /// GET /query/{order_id} 查询支付状态。
+  Future<Map<String, dynamic>> getPaymentStatus(String orderId) async {
+    return _request('GET', '/query/${Uri.encodeComponent(orderId)}');
+  }
+
+  /// POST /refund 渠道退款（金额单位为元）。
+  Future<Map<String, dynamic>> channelRefund({
+    required String orderId,
+    required double refundAmountYuan,
+    String? reason,
+  }) async {
+    return _request(
+      'POST',
+      '/refund',
+      body: {
+        'order_id': orderId,
+        'refund_amount': refundAmountYuan,
+        'reason': ?reason,
+      },
+    );
   }
 
   /// GET /accounts/{id}/statement 账单导出。

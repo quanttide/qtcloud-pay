@@ -2,7 +2,11 @@
 
 量潮支付工作台客户端 — 管理人员工作台（Flutter，桌面 Windows/macOS + Web 版，Web 部署至 `studio.pay.cloud.quanttide.com`）。
 
-当前页面只有四个：**总览**（里程碑与入口）与**交易 / 订单 / 交付**（按「交易 = 订单 + 交付」模型渲染契约载荷，钱与物分页不混列）。账本 API 客户端（`lib/services/pay_api.dart`）保留为服务端接通层；账户、充值登记、发券、订单结算、对账、参数配置、规则设计七个页面已于 2026-11-30 下线。
+当前包含：登录页（qtcloud-auth 账号密码登录）与 **总览 / 交易 / 订单 / 交付**（按「交易 = 订单 + 交付」模型渲染契约载荷）及 **账户 / 券 / 支付 / 对账** 接入页。
+
+- 服务端地址：`QTCLOUD_PAY_API_BASE`（构建时 `--dart-define` 注入，缺省本地）
+- 身份服务：`QTCLOUD_AUTH_BASE_URL`（默认 `https://api.quanttide.com/qtcloud-auth`）
+- 登录后请求统一携带 `Authorization: Bearer <JWT>`；不下发 `X-Admin-Token`，不使用服务账号凭据
 
 ## 文档
 

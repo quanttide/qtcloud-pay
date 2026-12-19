@@ -1,3 +1,5 @@
+import 'json_money.dart';
+
 /// 代金券：直接抵现的优惠手段，本身**就是钱**。JSON 契约与服务端 voucher.Voucher 一致。
 class Voucher {
   final int id;
@@ -27,7 +29,7 @@ class Voucher {
   factory Voucher.fromJson(Map<String, dynamic> json) => Voucher(
         id: json['id'] as int,
         accountId: json['account_id'] as String,
-        amount: json['amount'] as int,
+        amount: parseMoneyCents(json['amount']),
         scope: json['scope'] as String,
         productId: json['product_id'] as String?,
         expiresAt: DateTime.parse(json['expires_at'] as String),

@@ -1,3 +1,5 @@
+import 'json_money.dart';
+
 import 'billing_rule.dart' show Deduction;
 
 /// 订单状态（与服务端 order Status 常量一致）。
@@ -44,7 +46,7 @@ class Order {
         accountId: json['account_id'] as String,
         productId: json['product_id'] as String?,
         scope: json['scope'] as String?,
-        amount: json['amount'] as int,
+        amount: parseMoneyCents(json['amount']),
         status: json['status'] as String,
         settleDetail: (json['settle_detail'] as List? ?? [])
             .map((e) => Deduction.fromJson(e as Map<String, dynamic>))

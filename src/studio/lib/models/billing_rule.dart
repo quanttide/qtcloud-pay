@@ -1,3 +1,5 @@
+import 'json_money.dart';
+
 /// 抵扣类型（与服务端 billing Kind 常量一致）。
 class DeductionKind {
   static const coupon = 'coupon'; // 优惠券抵扣
@@ -23,7 +25,7 @@ class Deduction {
   factory Deduction.fromJson(Map<String, dynamic> json) => Deduction(
         kind: json['kind'] as String,
         refId: (json['ref_id'] as num?)?.toInt() ?? 0,
-        amount: json['amount'] as int,
+        amount: parseMoneyCents(json['amount']),
       );
 }
 

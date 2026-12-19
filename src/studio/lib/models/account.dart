@@ -1,3 +1,5 @@
+import 'json_money.dart';
+
 /// 账户（客户虚拟钱包）。JSON 契约与服务端 account.Account 一致。
 class Account {
   final String id; // 业务号，如 acc_xxx
@@ -17,7 +19,7 @@ class Account {
   factory Account.fromJson(Map<String, dynamic> json) => Account(
         id: json['id'] as String,
         customerId: json['customer_id'] as String,
-        balance: json['balance'] as int,
+        balance: parseMoneyCents(json['balance']),
         createdAt: DateTime.parse(json['created_at'] as String),
         updatedAt: DateTime.parse(json['updated_at'] as String),
       );

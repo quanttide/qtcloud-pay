@@ -1,17 +1,48 @@
 import 'package:flutter/material.dart';
 
+import 'pages/login_page.dart';
+import 'screens/accounts_screen.dart';
+import 'screens/coupons_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/delivery_screen.dart';
 import 'screens/order_list_screen.dart';
+import 'screens/payments_screen.dart';
+import 'screens/reconcile_screen.dart';
 import 'screens/transaction_screen.dart';
+import 'services/pay_api.dart';
+import 'services/pay_auth.dart';
 
 void main() {
   runApp(const PayStudioApp());
 }
 
-/// 量潮支付工作台客户端（qtcloud_pay_studio）：首页 + 交易 / 订单 / 交付。
-class PayStudioApp extends StatelessWidget {
-  const PayStudioApp({super.key});
+/// 量潮支付工作台客户端（qtcloud_pay_studio）。
+class PayStudioApp extends StatefulWidget {
+  const PayStudioApp({super.key, this.token, this.authApi, this.payApi});
+
+  /// 初始访问令牌（测试/嵌入注入）；为空时先展示登录页。
+  final String? token;
+  final PayAuthApi? authApi;
+  final PayApi? payApi;
+
+  @override
+  State<PayStudioApp> createState() => _PayStudioAppState();
+}
+
+class _PayStudioAppState extends State<PayStudioApp> {
+  String? _token;
+  late final PayAuthApi _authApi = widget.authApi ?? HttpPayAuthApi();
+  late final PayApi _payApi =
+      widget.payApi ?? PayApi(tokenProvider: () => _token);
+
+  @override
+  void initState() {
+    super.initState();
+    _token = widget.token;
+  }
+
+  void _loggedIn(String token) => setState(() => _token = token);
+  void _logout() => setState(() => _token = null);
 
   @override
   Widget build(BuildContext context) {
@@ -21,14 +52,19 @@ class PayStudioApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: const HomeShell(),
+      home: _token == null
+          ? LoginPage(auth: _authApi, onLoggedIn: _loggedIn)
+          : HomeShell(api: _payApi, onLogout: _logout),
     );
   }
 }
 
 /// 应用主框架：左侧导航 + 内容区。
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, required this.api, required this.onLogout});
+
+  final PayApi api;
+  final VoidCallback onLogout;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -37,7 +73,6 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
-  /// 导航项：图标 + 文案；文案同时用作页签与页面标题。
   static const _destinations =
       <({IconData icon, IconData selectedIcon, String label})>[
         (
@@ -56,6 +91,26 @@ class _HomeShellState extends State<HomeShell> {
           label: '订单',
         ),
         (icon: Icons.outbox_outlined, selectedIcon: Icons.outbox, label: '交付'),
+        (
+          icon: Icons.account_balance_wallet_outlined,
+          selectedIcon: Icons.account_balance_wallet,
+          label: '账户',
+        ),
+        (
+          icon: Icons.confirmation_number_outlined,
+          selectedIcon: Icons.confirmation_number,
+          label: '券',
+        ),
+        (
+          icon: Icons.payments_outlined,
+          selectedIcon: Icons.payments,
+          label: '支付',
+        ),
+        (
+          icon: Icons.fact_check_outlined,
+          selectedIcon: Icons.fact_check,
+          label: '对账',
+        ),
       ];
 
   void _navigate(int index) {
@@ -65,11 +120,20 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('量潮支付工作台 · ${_destinations[_index].label}')),
+      appBar: AppBar(
+        title: Text('量潮支付工作台 · ${_destinations[_index].label}'),
+        actions: [
+          TextButton.icon(
+            onPressed: widget.onLogout,
+            icon: const Icon(Icons.logout, size: 18),
+            label: const Text('退出登录'),
+          ),
+        ],
+      ),
       body: Row(
         children: [
           SizedBox(
-            width: 120,
+            width: 140,
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
@@ -84,7 +148,6 @@ class _HomeShellState extends State<HomeShell> {
     );
   }
 
-  /// 单个导航项（选中态：主色底 + 主色图标）。
   Widget _navItem(int i) {
     final d = _destinations[i];
     final selected = _index == i;
@@ -129,6 +192,14 @@ class _HomeShellState extends State<HomeShell> {
         return const OrderListScreen();
       case 3:
         return const DeliveryScreen();
+      case 4:
+        return AccountsScreen(api: widget.api);
+      case 5:
+        return CouponsScreen(api: widget.api);
+      case 6:
+        return PaymentsScreen(api: widget.api);
+      case 7:
+        return ReconcileScreen(api: widget.api);
       default:
         return DashboardScreen(onNavigate: _navigate);
     }

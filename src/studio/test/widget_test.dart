@@ -4,7 +4,7 @@ import 'package:qtcloud_pay_studio/main.dart';
 
 void main() {
   testWidgets('首页：里程碑与三个工作页入口', (tester) async {
-    await tester.pumpWidget(const PayStudioApp());
+    await tester.pumpWidget(const PayStudioApp(token: 'test-token'));
     await tester.pumpAndSettle();
 
     expect(find.text('账本核心工作台 v0.1.0'), findsOneWidget);
@@ -18,7 +18,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const PayStudioApp());
+    await tester.pumpWidget(const PayStudioApp(token: 'test-token'));
     await tester.pumpAndSettle();
 
     // 交易页：订单（钱）与交付（物）两栏并排。

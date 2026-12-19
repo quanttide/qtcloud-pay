@@ -1,3 +1,5 @@
+import 'json_money.dart';
+
 /// 适用范围（与服务端 coupon/voucher Scope 常量一致）。
 class Scope {
   static const all = 'all'; // 全场通用
@@ -79,8 +81,8 @@ class Coupon {
         accountId: json['account_id'] as String,
         type: json['type'] as String,
         rate: json['rate'] as int?,
-        threshold: json['threshold'] as int?,
-        amount: json['amount'] as int?,
+        threshold: json['threshold'] == null ? null : parseMoneyCents(json['threshold']),
+        amount: json['amount'] == null ? null : parseMoneyCents(json['amount']),
         scope: json['scope'] as String,
         productId: json['product_id'] as String?,
         expiresAt: DateTime.parse(json['expires_at'] as String),

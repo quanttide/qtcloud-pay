@@ -1,3 +1,5 @@
+import 'json_money.dart';
+
 // 对账与可查模型。JSON 契约与服务端 reconciliation 模块一致。
 
 /// 一致性校验差异项（GET /reconcile/consistency）。
@@ -5,17 +7,23 @@ class Discrepancy {
   final String accountId; // json: account_id
   final int balance; // 账户当前余额（分）
   final int expected; // 由交易推导的余额（分）
+  final String kind;
+  final String reason;
 
   const Discrepancy({
     required this.accountId,
     required this.balance,
     required this.expected,
+    this.kind = '',
+    this.reason = '',
   });
 
   factory Discrepancy.fromJson(Map<String, dynamic> json) => Discrepancy(
-        accountId: json['account_id'] as String,
-        balance: json['balance'] as int,
-        expected: json['expected'] as int,
+        accountId: (json['account_id'] ?? '') as String,
+        balance: parseMoneyCents(json['balance']),
+        expected: parseMoneyCents(json['expected']),
+        kind: (json['kind'] ?? '') as String,
+        reason: (json['reason'] ?? '') as String,
       );
 }
 
@@ -33,7 +41,7 @@ class BankRow {
 
   factory BankRow.fromJson(Map<String, dynamic> json) => BankRow(
         voucherNo: json['voucher_no'] as String,
-        amount: json['amount'] as int,
+        amount: parseMoneyCents(json['amount']),
         date: json['date'] as String,
       );
 }
@@ -108,10 +116,10 @@ class StatementEntry {
   factory StatementEntry.fromJson(Map<String, dynamic> json) => StatementEntry(
         id: json['id'] as int,
         type: json['type'] as String,
-        amount: json['amount'] as int,
+        amount: parseMoneyCents(json['amount']),
         note: json['note'] as String?,
         createdAt: DateTime.parse(json['created_at'] as String),
-        runningBalance: json['running_balance'] as int,
+        runningBalance: parseMoneyCents(json['running_balance']),
       );
 }
 
@@ -133,8 +141,8 @@ class Statement {
 
   factory Statement.fromJson(Map<String, dynamic> json) => Statement(
         accountId: json['account_id'] as String,
-        openingBalance: json['opening_balance'] as int,
-        closingBalance: json['closing_balance'] as int,
+        openingBalance: parseMoneyCents(json['opening_balance']),
+        closingBalance: parseMoneyCents(json['closing_balance']),
         entries: (json['entries'] as List? ?? [])
             .map((e) => StatementEntry.fromJson(e as Map<String, dynamic>))
             .toList(),

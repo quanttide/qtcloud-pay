@@ -1,3 +1,5 @@
+import 'json_money.dart';
+
 /// 交易类型（与服务端 transaction 常量一致）。
 class LedgerEntryType {
   static const recharge = 'recharge'; // 充值（对公打款入账）
@@ -40,8 +42,8 @@ class LedgerEntry {
     id: json['id'] as int,
     accountId: json['account_id'] as String,
     type: json['type'] as String,
-    amount: json['amount'] as int,
-    balanceAfter: json['balance_after'] as int,
+    amount: parseMoneyCents(json['amount']),
+    balanceAfter: parseMoneyCents(json['balance_after']),
     orderId: json['order_id'] as String?,
     note: json['note'] as String?,
     createdAt: DateTime.parse(json['created_at'] as String),
