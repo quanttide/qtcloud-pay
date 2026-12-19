@@ -1,47 +1,48 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::account::Account;
+use crate::money::Money;
 
-/// 订单：客户购买付费服务的交易请求
+/// 订单（与服务端 order.orderDTO 契约对齐）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct Order {
     pub id: String,
+    #[serde(default)]
+    pub customer_id: String,
     pub account_id: String,
-    pub subject: String,
-    pub amount_cents: i64,
-    /// settled 已结算 / pending 待结算
+    #[serde(default)]
+    pub product_id: Option<String>,
+    #[serde(default)]
+    pub scope: Option<String>,
+    pub amount: Money,
+    #[serde(default)]
     pub status: String,
-    pub settle_details: Vec<SettleDetail>,
+    #[serde(default)]
+    pub settle_detail: Vec<SettleDetail>,
+    #[serde(default)]
     pub created_at: String,
+    #[serde(default)]
+    pub settled_at: Option<String>,
 }
 
-/// 逐项抵扣明细（优惠券 → 代金券 → 余额）
+/// 逐项抵扣明细。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct SettleDetail {
-    /// coupon 优惠券 / voucher 代金券 / balance 余额
-    pub step: String,
-    pub source_id: String,
-    /// 抵扣金额（负数）
-    pub amount_cents: i64,
-    pub description: String,
+    pub kind: String,
+    #[serde(default)]
+    pub ref_id: i64,
+    pub amount: Money,
 }
 
-/// 下单并结算请求（幂等键 = 订单号）
+/// 下单并结算请求（幂等键 = 订单号）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct CreateOrderRequest {
+    pub order_id: String,
+    #[serde(default)]
+    pub customer_id: String,
     pub account_id: String,
-    pub amount_cents: i64,
-    pub order_no: String,
-    pub subject: Option<String>,
-}
-
-/// 下单结算结果：订单 + 更新后账户
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub struct CreateOrderResult {
-    pub order: Order,
-    pub account: Account,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub product_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
+    pub amount: Money,
 }

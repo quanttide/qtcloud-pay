@@ -11,7 +11,7 @@ use crate::money;
 
 /// 返回 余额 − 交易求和（0 = 一致；正数 = 余额多，负数 = 余额少）。
 pub fn balance_diff(balance_cents: i64, transactions: &[Transaction]) -> i64 {
-    let sum: i64 = transactions.iter().map(|t| t.amount_cents).sum();
+    let sum: i64 = transactions.iter().map(|t| t.signed_amount_cents()).sum();
     balance_cents - sum
 }
 
@@ -180,9 +180,13 @@ pub fn recharge_rows(transactions: &[Transaction]) -> Vec<RechargeRow> {
         .iter()
         .filter(|t| t.kind == "recharge")
         .map(|t| RechargeRow {
-            date: t.occurred_at.chars().take(10).collect(),
-            amount_cents: t.amount_cents,
-            source: t.source.clone(),
+            date: t.created_at.chars().take(10).collect(),
+            amount_cents: t.amount.amount.abs(),
+            source: t
+                .note
+                .clone()
+                .or_else(|| t.order_id.clone())
+                .unwrap_or_else(|| t.id.to_string()),
         })
         .collect()
 }
@@ -190,17 +194,20 @@ pub fn recharge_rows(transactions: &[Transaction]) -> Vec<RechargeRow> {
 #[cfg(test)]
 mod tests {
     use crate::models::transaction::Transaction;
+    use crate::money::Money;
 
     use super::*;
 
     fn txn(kind: &str, amount: i64, time: &str) -> Transaction {
         Transaction {
-            id: "tx".into(),
+            id: 1,
             account_id: "acc".into(),
             kind: kind.into(),
-            amount_cents: amount,
-            occurred_at: time.into(),
-            source: "src".into(),
+            amount: Money::cny(amount),
+            balance_after: None,
+            order_id: None,
+            note: Some("src".into()),
+            created_at: time.into(),
         }
     }
 
@@ -208,7 +215,7 @@ mod tests {
     fn balance_diff_works() {
         let txns = vec![
             txn("recharge", 10000, "2026-08-02 10:00:00"),
-            txn("consume", -2000, "2026-08-02 10:10:00"),
+            txn("consume", 2000, "2026-08-02 10:10:00"),
         ];
         assert_eq!(balance_diff(8000, &txns), 0);
         assert_eq!(balance_diff(8200, &txns), 200);

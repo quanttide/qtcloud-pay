@@ -2,7 +2,7 @@ use crate::args::{RechargesAction, RechargesArgs};
 use crate::commands::Ctx;
 use crate::error::CliError;
 use crate::models::transaction::RechargeRequest;
-use crate::money;
+use crate::money::{self, Money};
 use crate::output;
 
 pub async fn run(ctx: &Ctx, args: RechargesArgs) -> Result<(), CliError> {
@@ -26,16 +26,23 @@ async fn create(ctx: &Ctx, account_id: &str, amount: &str, receipt_no: &str) -> 
         .client
         .create_recharge(
             account_id,
-            &RechargeRequest { amount_cents, receipt_no: receipt_no.trim().to_string() },
+            &RechargeRequest {
+                amount: Money::cny(amount_cents),
+                voucher_no: receipt_no.trim().to_string(),
+                note: None,
+            },
         )
         .await?;
+    let account = ctx.client.get_account(account_id).await?;
     if ctx.json {
-        return output::print_json(&result);
+        return output::print_json(&serde_json::json!({
+            "account_id": result.account_id,
+            "account": account,
+        }));
     }
     println!("✔ 充值成功（凭证号 {}）", receipt_no.trim());
-    println!("账户\t{}", result.account.id);
-    println!("金额\t{}", money::format_cents_colored(result.transaction.amount_cents, true, ctx.color));
-    println!("交易\t{}", result.transaction.id);
-    println!("余额\t{}", money::format_cents_colored(result.account.balance_cents, true, ctx.color));
+    println!("账户\t{}", result.account_id);
+    println!("金额\t{}", money::format_cents_colored(amount_cents, true, ctx.color));
+    println!("余额\t{}", money::format_cents_colored(account.balance_cents(), true, ctx.color));
     Ok(())
 }

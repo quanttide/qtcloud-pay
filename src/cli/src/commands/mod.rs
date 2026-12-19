@@ -3,6 +3,7 @@ pub mod config;
 pub mod coupons;
 pub mod milestone;
 pub mod orders;
+pub mod pay;
 pub mod recharges;
 pub mod reconcile;
 pub mod status;
@@ -32,8 +33,8 @@ pub async fn run(cli: Cli) -> Result<(), CliError> {
     match command {
         Command::Completions(args) => completions(args),
         other => {
-            let config = Config::load(global.server.as_deref())?;
-            let client = Client::new(config.server_url.clone())
+            let config = Config::load(global.server.as_deref(), global.token.as_deref())?;
+            let client = Client::new(config.server_url.clone(), config.auth.clone())
                 .map_err(|e| CliError::Fatal(format!("初始化 HTTP 客户端失败：{e}")))?;
             let color = !global.no_color
                 && std::io::stdout().is_terminal()
@@ -59,6 +60,7 @@ async fn dispatch(ctx: Ctx, command: Command) -> Result<(), CliError> {
         Command::Coupons(args) => coupons::run(&ctx, args).await,
         Command::Vouchers(args) => vouchers::run(&ctx, args).await,
         Command::Orders(args) => orders::run(&ctx, args).await,
+        Command::Pay(args) => pay::run(&ctx, args).await,
         Command::Reconcile(args) => reconcile::run(&ctx, args).await,
         Command::Config(args) => config::run(&ctx, args).await,
         Command::Milestone(args) => milestone::run(&ctx, args).await,

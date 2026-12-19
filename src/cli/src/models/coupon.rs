@@ -1,41 +1,62 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::transaction::Transaction;
+use crate::money::Money;
 
-/// 优惠券：折扣券（rate）/ 满减券（threshold_cents + amount_cents）
+/// 优惠券（与服务端 coupon.Coupon 契约对齐）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct Coupon {
-    pub id: String,
+    pub id: i64,
     pub account_id: String,
-    /// rate 折扣券 / threshold 满减券
+    #[serde(rename = "type")]
     pub kind: String,
-    pub rate: Option<f64>,
-    pub threshold_cents: Option<i64>,
-    pub amount_cents: Option<i64>,
+    #[serde(default)]
+    pub rate: Option<i64>,
+    #[serde(default)]
+    pub threshold: Option<Money>,
+    #[serde(default)]
+    pub amount: Option<Money>,
+    #[serde(default)]
     pub scope: String,
+    #[serde(default)]
+    pub product_id: Option<String>,
+    #[serde(default)]
     pub expires_at: String,
-    /// issued 已发放 / used 已使用 / expired 已过期
+    #[serde(default)]
     pub status: String,
+    #[serde(default)]
+    pub used_at: Option<String>,
+    #[serde(default)]
+    pub order_id: Option<String>,
+    #[serde(default)]
+    pub created_at: String,
 }
 
-/// 发放优惠券请求（幂等键 = 发放批次号）
+/// 发放优惠券请求（幂等键 = 发放批次号）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct IssueCouponRequest {
+    #[serde(rename = "type")]
     pub kind: String,
-    pub rate: Option<f64>,
-    pub threshold_cents: Option<i64>,
-    pub amount_cents: Option<i64>,
-    pub scope: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rate: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub threshold: Option<Money>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amount: Option<Money>,
+    pub scope: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub product_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
+    pub count: i32,
     pub batch_no: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
-/// 发券结果：券 + 发券交易（账本完整，不丢）
+/// 发券结果。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct IssueCouponResult {
-    pub coupon: Coupon,
-    pub transaction: Transaction,
+    pub account_id: String,
+    pub batch_no: String,
+    pub count: i32,
 }

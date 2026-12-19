@@ -21,7 +21,7 @@
 1. **CLI 用法以 `--help` 为准**，不硬编码命令清单；新增子命令补 `--help`
 2. **不重复实现服务端逻辑**：幂等键/金额/状态语义走服务端 API
 3. 退出码：0 成功 / 1 业务错误 / 2 用法错误 / 3 网络与服务端错误
-4. 服务端地址解析顺序：`--server` > `QTPAY_SERVER_URL` > `~/.config/qtcloud-pay/config.toml` > 缺省 `http://localhost:8080`
+4. 服务端地址解析顺序：`--server` > `QTCLOUD_PAY_API_BASE` > 兼容 `QTPAY_SERVER_URL` > `~/.config/qtcloud-pay/config.toml` > 缺省 `http://localhost:8080`；认证走用户 JWT / `client_credentials` 服务账号 / 显式管理员 token，不发送静态 `X-Service-Token`
 
 ## 验证
 

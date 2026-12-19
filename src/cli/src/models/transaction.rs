@@ -1,33 +1,51 @@
 use serde::{Deserialize, Serialize};
 
-use crate::models::account::Account;
+use crate::money::Money;
 
-/// 交易（不可变记录）。amount_cents 带方向：充值 +、消费/核销 −、发券 0。
+/// 交易（不可变记录）。金额按类型决定方向：充值 +，退款/消费 −，其余 0。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct Transaction {
-    pub id: String,
+    pub id: i64,
     pub account_id: String,
-    /// recharge 充值 / consume 消费 / issue 发券 / redeem 核销
+    #[serde(rename = "type")]
     pub kind: String,
-    pub amount_cents: i64,
-    pub occurred_at: String,
-    /// 来源：打款凭证号 / 发放批次号 / 订单号
-    pub source: String,
+    pub amount: Money,
+    #[serde(default)]
+    pub balance_after: Option<Money>,
+    #[serde(default)]
+    pub order_id: Option<String>,
+    #[serde(default)]
+    pub note: Option<String>,
+    #[serde(default)]
+    pub created_at: String,
 }
 
-/// 充值登记请求（幂等键 = 打款凭证号）
+impl Transaction {
+    pub fn amount_cents(&self) -> i64 {
+        self.amount.amount
+    }
+
+    /// 余额方向的带符号金额（与服务端 ledger.SignedAmount 一致）。
+    pub fn signed_amount_cents(&self) -> i64 {
+        match self.kind.as_str() {
+            "recharge" => self.amount.amount.abs(),
+            "refund" | "consume" => -self.amount.amount.abs(),
+            _ => 0,
+        }
+    }
+}
+
+/// 充值登记请求（幂等键 = 打款凭证号）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct RechargeRequest {
-    pub amount_cents: i64,
-    pub receipt_no: String,
+    pub amount: Money,
+    pub voucher_no: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
-/// 充值登记结果：更新后账户 + 新增充值交易
+/// 充值 / 退款登记响应。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct RechargeResult {
-    pub account: Account,
-    pub transaction: Transaction,
+    pub account_id: String,
 }

@@ -129,7 +129,7 @@ async fn verify(ctx: &Ctx, milestone: &str) -> Result<(), CliError> {
     // 1. 创建账户
     let account = match ctx
         .client
-        .create_account(&format!("验收-M1-{}", Uuid::new_v4().simple()))
+        .create_account(&format!("accept-m1-{}", Uuid::new_v4().simple()))
         .await
     {
         Ok(a) => {
@@ -146,8 +146,9 @@ async fn verify(ctx: &Ctx, milestone: &str) -> Result<(), CliError> {
     // 2. 充值登记（100.00 元）
     let receipt = format!("accept-{}", Uuid::new_v4().simple());
     let recharge_req = RechargeRequest {
-        amount_cents: 10000,
-        receipt_no: receipt.clone(),
+        amount: crate::money::Money::cny(10000),
+        voucher_no: receipt.clone(),
+        note: None,
     };
     match ctx.client.create_recharge(&account.id, &recharge_req).await {
         Ok(_) => step(2, "充值登记（100.00 元）", true, ""),
@@ -172,13 +173,13 @@ async fn verify(ctx: &Ctx, milestone: &str) -> Result<(), CliError> {
 
     // 4. 余额 = 100.00 元（不错）
     match ctx.client.get_account(&account.id).await {
-        Ok(a) if a.balance_cents == 10000 => step(4, "余额校验（100.00 元）", true, ""),
+        Ok(a) if a.balance_cents() == 10000 => step(4, "余额校验（100.00 元）", true, ""),
         Ok(a) => {
             step(
                 4,
                 "余额校验（100.00 元）",
                 false,
-                &format!("余额为 {} 分", a.balance_cents),
+                &format!("余额为 {} 分", a.balance_cents()),
             );
             failed += 1;
         }
@@ -189,7 +190,7 @@ async fn verify(ctx: &Ctx, milestone: &str) -> Result<(), CliError> {
     }
 
     // 5. 交易流水可查（可查）
-    match ctx.client.list_transactions(&account.id).await {
+    match ctx.client.list_transactions(&account.id, None, None).await {
         Ok(txns) if txns.iter().filter(|t| t.kind == "recharge").count() == 1 => {
             step(5, "交易流水（1 笔充值）", true, "")
         }

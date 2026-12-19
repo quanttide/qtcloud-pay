@@ -1,17 +1,27 @@
 use serde::{Deserialize, Serialize};
 
-/// 账户（客户虚拟钱包），余额为整数分。
+use crate::money::Money;
+
+/// 账户（客户虚拟钱包）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct Account {
     pub id: String,
-    pub name: String,
-    pub balance_cents: i64,
+    #[serde(default)]
+    pub customer_id: String,
+    pub balance: Money,
+    #[serde(default)]
     pub created_at: String,
+    #[serde(default)]
+    pub updated_at: String,
+}
+
+impl Account {
+    pub fn balance_cents(&self) -> i64 {
+        self.balance.amount
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
 pub struct CreateAccountRequest {
-    pub name: String,
+    pub customer_id: String,
 }

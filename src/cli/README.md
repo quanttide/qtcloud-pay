@@ -14,14 +14,19 @@ cargo build --release
 
 ```sh
 qtcloud-pay --help
-qtcloud-pay status
-qtcloud-pay accounts create --name "示例客户"
+qtcloud-pay accounts ensure --customer-id <sub>
+qtcloud-pay accounts get <账户>
+qtcloud-pay accounts transactions <账户> --limit 20 --offset 0
 qtcloud-pay recharges create <账户> --amount 100.00 --receipt-no 20260802-001
+qtcloud-pay coupons list <账户>
+qtcloud-pay orders get <订单>
+qtcloud-pay pay query <订单>
 qtcloud-pay reconcile <账户>... --bank bank.csv
+qtcloud-pay reconcile --consistency
 ```
 
-- 服务端地址：`--server <URL>` / `QTPAY_SERVER_URL` 环境变量 / `~/.config/qtcloud-pay/config.toml`，缺省 `http://localhost:8080`
-- 依赖账本核心 API（[provider.md](../../../../data/roadmap/platform/provider.md) M1–M4 就绪后可用）
+- 服务端地址优先级：`--server` > `QTCLOUD_PAY_API_BASE` > 兼容 `QTPAY_SERVER_URL` > `~/.config/qtcloud-pay/config.toml` > 默认 `http://localhost:8080`
+- 认证：`--token` / `QTCLOUD_PAY_TOKEN`（用户 JWT）；`QTCLOUD_AUTH_CLIENT_ID` + `QTCLOUD_AUTH_CLIENT_SECRET` + `QTCLOUD_AUTH_BASE_URL`（服务账号 `client_credentials`，自动换取/刷新）；`QTCLOUD_PAY_ADMIN_TOKEN` 仅在显式配置时作为 `X-Admin-Token` 发送
 - 退出码：0 成功 / 1 业务错误 / 2 用法错误 / 3 网络与服务端错误
 - 里程碑验收：`qtcloud-pay milestone verify M1` 自动执行 M1 验收（在测试环境执行）
 

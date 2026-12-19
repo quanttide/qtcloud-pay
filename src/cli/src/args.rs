@@ -16,9 +16,13 @@ pub struct Cli {
 
 #[derive(Debug, Clone, Args)]
 pub struct GlobalArgs {
-    /// 账本核心 API 地址（优先级：参数 > QTPAY_SERVER_URL > ~/.config/qtcloud-pay/config.toml）
+    /// 账本核心 API 地址（优先级：参数 > QTCLOUD_PAY_API_BASE > QTPAY_SERVER_URL > config.toml）
     #[arg(long, global = true)]
     pub server: Option<String>,
+
+    /// 用户访问令牌（JWT；也可用 QTCLOUD_PAY_TOKEN）
+    #[arg(long, global = true)]
+    pub token: Option<String>,
 
     /// JSON 输出（金额保持整数分，供脚本消费）
     #[arg(long, global = true)]
@@ -53,7 +57,10 @@ pub enum Command {
     /// 订单结算与查询
     Orders(OrdersArgs),
 
-    /// 对账：余额校验与银行流水比对
+    /// 支付渠道：发起支付 / 查询 / 退款
+    Pay(PayArgs),
+
+    /// 对账：余额校验、一致性检查与银行流水比对
     Reconcile(ReconcileArgs),
 
     /// 参数配置（计费抵扣顺序）
@@ -74,20 +81,37 @@ pub struct AccountsArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum AccountsAction {
-    /// 创建账户
+    /// 创建账户（按 customer_id）
     Create {
-        /// 客户名
+        /// 客户 id（身份云 sub）
         #[arg(long)]
-        name: String,
+        customer_id: String,
+    },
+    /// 按 customer_id 幂等查建账户（POST /customers/{id}/account）
+    Ensure {
+        /// 客户 id（身份云 sub）
+        #[arg(long)]
+        customer_id: String,
     },
     /// 查询账户与余额
     Get { account_id: String },
+    /// 按 customer_id 查询账户
+    ByCustomer {
+        #[arg(long)]
+        customer_id: String,
+    },
     /// 查询交易流水
     Transactions {
         account_id: String,
         /// 交易类型过滤：recharge/consume/issue/redeem（或 充值/消费/发券/核销）
         #[arg(long = "type")]
         type_: Option<String>,
+        /// 返回条数
+        #[arg(long)]
+        limit: Option<u32>,
+        /// 偏移
+        #[arg(long)]
+        offset: Option<u32>,
     },
     /// 导出账单（CSV）
     Statement {
@@ -141,12 +165,18 @@ pub enum CouponsAction {
         /// 满减金额（元，threshold 时必填）
         #[arg(long)]
         amount: Option<String>,
-        /// 适用范围：全场 / 指定业务 / 指定商品
+        /// 适用范围：all / cloud / course / data / product
         #[arg(long)]
         scope: Option<String>,
-        /// 有效期（YYYY-MM-DD）
+        /// 指定商品 id（scope=product 时）
+        #[arg(long)]
+        product_id: Option<String>,
+        /// 有效期（YYYY-MM-DD 或 RFC3339）
         #[arg(long)]
         expires_at: Option<String>,
+        /// 发放张数（默认 1）
+        #[arg(long, default_value_t = 1)]
+        count: i32,
         /// 发放批次号（幂等键，必填）
         #[arg(long)]
         batch_no: String,
@@ -169,12 +199,18 @@ pub enum VouchersAction {
         /// 面值（元）
         #[arg(long)]
         amount: String,
-        /// 适用范围：全场 / 指定业务 / 指定商品
+        /// 适用范围：all / cloud / course / data / product
         #[arg(long)]
         scope: Option<String>,
-        /// 有效期（YYYY-MM-DD）
+        /// 指定商品 id（scope=product 时）
+        #[arg(long)]
+        product_id: Option<String>,
+        /// 有效期（YYYY-MM-DD 或 RFC3339）
         #[arg(long)]
         expires_at: Option<String>,
+        /// 发放张数（默认 1）
+        #[arg(long, default_value_t = 1)]
+        count: i32,
         /// 发放批次号（幂等键，必填）
         #[arg(long)]
         batch_no: String,
@@ -196,24 +232,63 @@ pub enum OrdersAction {
         /// 账户 id
         #[arg(long)]
         account: String,
+        /// 客户 id（customer_id）
+        #[arg(long, default_value = "")]
+        customer_id: String,
+        /// 商品 id
+        #[arg(long)]
+        product_id: Option<String>,
+        /// 业务范围
+        #[arg(long)]
+        scope: Option<String>,
         /// 订单金额（元）
         #[arg(long)]
         amount: String,
         /// 订单号（幂等键，必填）
         #[arg(long)]
         order_no: String,
-        /// 商品/业务说明
-        #[arg(long)]
-        subject: Option<String>,
     },
     /// 查询订单与结算明细
     Get { order_id: String },
 }
 
 #[derive(Debug, Args)]
+pub struct PayArgs {
+    #[command(subcommand)]
+    pub action: PayAction,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum PayAction {
+    /// 发起支付（POST /pay，金额单位为元）
+    Create {
+        /// 商户订单号
+        #[arg(long)]
+        order_id: String,
+        /// 金额（元）
+        #[arg(long)]
+        amount: String,
+        /// 商品标题
+        #[arg(long)]
+        subject: Option<String>,
+    },
+    /// 查询支付状态（GET /query/{order_id}）
+    Query { order_id: String },
+    /// 渠道退款（POST /refund，金额单位为元）
+    Refund {
+        #[arg(long)]
+        order_id: String,
+        /// 退款金额（元）
+        #[arg(long)]
+        refund_amount: String,
+        #[arg(long)]
+        reason: Option<String>,
+    },
+}
+
+#[derive(Debug, Args)]
 pub struct ReconcileArgs {
-    /// 待校验账户 id（可多个）
-    #[arg(required = true)]
+    /// 待校验账户 id（可多个；--consistency 时可留空）
     pub accounts: Vec<String>,
 
     /// 银行流水 CSV（对公打款核对，默认列 date/amount/remark）
@@ -223,6 +298,10 @@ pub struct ReconcileArgs {
     /// 银行流水列名映射，如 date=交易日期,amount=金额,remark=备注
     #[arg(long)]
     pub bank_cols: Option<String>,
+
+    /// 只执行全账本一致性检查（GET /reconcile/consistency）
+    #[arg(long)]
+    pub consistency: bool,
 }
 
 #[derive(Debug, Args)]

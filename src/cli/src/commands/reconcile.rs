@@ -8,20 +8,32 @@ use crate::output;
 use crate::reconcile::{balance_diff, diff_bank, parse_bank_csv, recharge_rows, BankCols};
 
 pub async fn run(ctx: &Ctx, args: ReconcileArgs) -> Result<(), CliError> {
+    if args.consistency {
+        return consistency(ctx).await;
+    }
+    if args.accounts.is_empty() {
+        return Err(CliError::Usage(
+            "请提供账户 id，或使用 --consistency 执行全账本一致性检查".to_string(),
+        ));
+    }
+
     // 1. 余额一致性校验（余额 = 交易按方向求和）
     let mut rows = Vec::new();
     let mut recharges = Vec::new();
     let mut balance_ok = true;
     for account_id in &args.accounts {
         let account = ctx.client.get_account(account_id).await?;
-        let txns = ctx.client.list_transactions(account_id).await?;
+        let txns = ctx
+            .client
+            .list_transactions(account_id, None, None)
+            .await?;
         recharges.extend(recharge_rows(&txns));
-        let diff = balance_diff(account.balance_cents, &txns);
+        let diff = balance_diff(account.balance_cents(), &txns);
         balance_ok &= diff == 0;
-        let sum: i64 = txns.iter().map(|t| t.amount_cents).sum();
+        let sum: i64 = txns.iter().map(|t| t.signed_amount_cents()).sum();
         rows.push(DiffRow {
             account: account_id.clone(),
-            balance: account.balance_cents.to_string(),
+            balance: account.balance_cents().to_string(),
             sum: sum.to_string(),
             diff: if diff >= 0 {
                 format!("+{diff}")
@@ -97,6 +109,43 @@ pub async fn run(ctx: &Ctx, args: ReconcileArgs) -> Result<(), CliError> {
     Ok(())
 }
 
+/// GET /reconcile/consistency 全账本一致性检查。
+async fn consistency(ctx: &Ctx) -> Result<(), CliError> {
+    let discrepancies = ctx.client.reconciliation_consistency().await?;
+    if ctx.json {
+        return output::print_json(&discrepancies);
+    }
+    if discrepancies.is_empty() {
+        if !ctx.quiet {
+            println!("✔ 全账本一致性检查通过，无差异");
+        }
+        return Ok(());
+    }
+    let rows: Vec<DiscrepancyRow> = discrepancies
+        .iter()
+        .map(|d| DiscrepancyRow {
+            kind: d.kind.clone(),
+            account: d.account_id.clone(),
+            balance: d
+                .balance
+                .as_ref()
+                .map(|m| m.amount.to_string())
+                .unwrap_or_default(),
+            expected: d
+                .expected
+                .as_ref()
+                .map(|m| m.amount.to_string())
+                .unwrap_or_default(),
+            reason: d.reason.clone(),
+        })
+        .collect();
+    println!("全账本一致性检查发现 {} 项差异", rows.len());
+    println!("{}", output::table(rows));
+    Err(CliError::Business(
+        "全账本一致性检查存在差异，请逐项核对".to_string(),
+    ))
+}
+
 #[derive(Debug, Clone, Serialize, Tabled)]
 struct DiffRow {
     #[tabled(rename = "账户")]
@@ -109,4 +158,18 @@ struct DiffRow {
     diff: String,
     #[tabled(rename = "结论")]
     verdict: String,
+}
+
+#[derive(Debug, Clone, Serialize, Tabled)]
+struct DiscrepancyRow {
+    #[tabled(rename = "类型")]
+    kind: String,
+    #[tabled(rename = "账户")]
+    account: String,
+    #[tabled(rename = "余额(分)")]
+    balance: String,
+    #[tabled(rename = "应有(分)")]
+    expected: String,
+    #[tabled(rename = "原因")]
+    reason: String,
 }

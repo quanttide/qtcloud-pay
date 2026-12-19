@@ -5,11 +5,15 @@ pub enum ApiError {
     Network(#[from] reqwest::Error),
     #[error("服务端错误 {status}：{body}")]
     Server { status: u16, body: String },
+    #[error("无权限访问（HTTP {status}）：{message}")]
+    Forbidden { status: u16, message: String },
     /// 业务错误（幂等冲突、过期券等），code 供脚本判断
     #[error("{message}")]
     Business { code: String, message: String },
     #[error("响应解析失败：{0}")]
     Decode(#[from] serde_json::Error),
+    #[error("认证失败：{0}")]
+    Auth(String),
 }
 
 impl ApiError {

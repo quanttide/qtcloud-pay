@@ -31,6 +31,7 @@ pub fn transaction_kind(raw: &str) -> String {
         "consume" => "消费".to_string(),
         "issue" => "发券".to_string(),
         "redeem" => "核销".to_string(),
+        "refund" => "退款".to_string(),
         other => other.to_string(),
     }
 }

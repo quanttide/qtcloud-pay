@@ -1,4 +1,23 @@
 use colored::Colorize;
+use serde::{Deserialize, Serialize};
+
+/// 服务端金额契约：整数分 + 币种（Money）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Money {
+    pub amount: i64,
+    #[serde(default = "default_currency")]
+    pub currency: String,
+}
+
+fn default_currency() -> String {
+    "CNY".to_string()
+}
+
+impl Money {
+    pub fn cny(amount: i64) -> Self {
+        Self { amount, currency: default_currency() }
+    }
+}
 
 /// 解析元（如 "100.00"、"20"、"20.5"）为整数分；非负、最多两位小数。
 /// 与领域模型约定一致：金额一律整数分存储，避免浮点误差。
