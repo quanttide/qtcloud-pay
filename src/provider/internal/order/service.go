@@ -11,6 +11,7 @@ import (
 	"github.com/quanttide/qtcloud-pay/src/provider/internal/account"
 	"github.com/quanttide/qtcloud-pay/src/provider/internal/billing"
 	"github.com/quanttide/qtcloud-pay/src/provider/internal/coupon"
+	"github.com/quanttide/qtcloud-pay/src/provider/internal/product"
 	"github.com/quanttide/qtcloud-pay/src/provider/internal/transaction"
 	"github.com/quanttide/qtcloud-pay/src/provider/internal/voucher"
 	"github.com/quanttide/quanttide-pay-toolkit/packages/go/pkg/idempotency"
@@ -52,6 +53,9 @@ type (
 	transactionSvc interface {
 		Append(ctx context.Context, db *gorm.DB, t *transaction.Transaction) error
 	}
+	productResolver interface {
+		Get(ctx context.Context, id string) (*product.Product, error)
+	}
 )
 
 // Service 订单与结算服务：结算编排者，单事务协调 billing/coupon/voucher/account/transaction。
@@ -63,25 +67,56 @@ type Service struct {
 	voucherSvc voucherSvc
 	billingSvc billingSvc
 	txSvc      transactionSvc
+	products   productResolver
 }
 
 // NewService 创建订单服务。
 func NewService(db *gorm.DB, repo Repository, accountSvc accountSvc,
 	couponSvc couponSvc, voucherSvc voucherSvc,
-	billingSvc billingSvc, txSvc transactionSvc) *Service {
-	return &Service{
+	billingSvc billingSvc, txSvc transactionSvc,
+	resolvers ...productResolver) *Service {
+	svc := &Service{
 		db: db, repo: repo,
 		accountSvc: accountSvc, couponSvc: couponSvc, voucherSvc: voucherSvc,
 		billingSvc: billingSvc, txSvc: txSvc,
 	}
+	if len(resolvers) > 0 {
+		svc.products = resolvers[0]
+	}
+	return svc
 }
 
 // Settle 下单并结算：应用计费规则 → 生成消费/核销交易 → 更新余额与券状态，全程单事务。
 // 幂等：同一订单号重复提交返回已有订单，不重复结算。
 func (s *Service) Settle(ctx context.Context, req *SettleRequest) (*Order, error) {
-	if req == nil || req.OrderID == "" || req.AccountID == "" || req.Amount <= 0 {
+	if req == nil {
 		return nil, ErrInvalidRequest
 	}
+	amount, scope := req.Amount, req.Scope
+	if req.ProductID != "" && s.products != nil {
+		p, err := s.products.Get(ctx, req.ProductID)
+		if err != nil && !errors.Is(err, product.ErrNotFound) {
+			return nil, err
+		}
+		if err == nil {
+			if !p.Active {
+				return nil, ErrInvalidRequest
+			}
+			if amount > 0 && amount != p.Amount {
+				return nil, ErrInvalidRequest
+			}
+			amount = p.Amount
+			if p.Scope != "" {
+				scope = p.Scope
+			}
+		}
+	}
+	if req.OrderID == "" || req.AccountID == "" || amount <= 0 {
+		return nil, ErrInvalidRequest
+	}
+	reqCopy := *req
+	reqCopy.Amount, reqCopy.Scope = amount, scope
+	req = &reqCopy
 	var order *Order
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		existing, err := s.repo.Get(tx, req.OrderID)

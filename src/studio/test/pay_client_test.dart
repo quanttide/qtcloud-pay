@@ -111,6 +111,59 @@ void main() {
     expect(body['refund_amount'], 12.5);
   });
 
+  test('商品目录接口：列表与 PUT 定价', () async {
+    late http.Request captured;
+    final api = PayApi(
+      client: MockClient((req) async {
+        captured = req;
+        if (req.method == 'PUT') {
+          return http.Response.bytes(
+            utf8.encode(jsonEncode({
+              'id': 'lesson:c1:l1',
+              'name': '第一课',
+              'scope': 'course',
+              'amount': {'amount': 10000, 'currency': 'CNY'},
+              'active': true,
+            })),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response.bytes(
+          utf8.encode(jsonEncode({
+            'products': [
+              {
+                'id': 'lesson:c1:l1',
+                'name': '第一课',
+                'scope': 'course',
+                'amount': {'amount': 10000, 'currency': 'CNY'},
+                'active': true,
+              },
+            ],
+          })),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }),
+      baseUrl: 'http://pay.local',
+      token: 'jwt',
+    );
+    final list = await api.listProducts();
+    expect(list.single.amount, 10000);
+    final saved = await api.upsertProduct(
+      id: 'lesson:c1:l1',
+      name: '第一课',
+      scope: 'course',
+      amount: 10000,
+    );
+    expect(saved.id, 'lesson:c1:l1');
+    expect(captured.method, 'PUT');
+    expect(captured.url.path, '/products/lesson%3Ac1%3Al1');
+    final body = jsonDecode(captured.body) as Map<String, dynamic>;
+    expect(body['amount'], {'amount': 10000, 'currency': 'CNY'});
+    expect(body['scope'], 'course');
+  });
+
   test('HttpPayAuthApi 登录成功与失败', () async {
     final ok = HttpPayAuthApi(
       client: MockClient(

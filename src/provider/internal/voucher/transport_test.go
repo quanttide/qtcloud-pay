@@ -295,3 +295,28 @@ func TestTransport_PricingRuleSet_ForbiddenAndInvalid(t *testing.T) {
 		t.Fatalf("missing status = %d, want 404", resp.StatusCode)
 	}
 }
+
+func TestTransport_IssueMetadata(t *testing.T) {
+	ts, svc := newTestServer(t)
+	body, _ := json.Marshal(map[string]any{
+		"amount": money.New(10000, money.CNY), "scope": "all",
+		"expires_at": time.Now().Add(24 * time.Hour).Format(time.RFC3339),
+		"count":      1, "batch_no": "practice-b1",
+		"channel": "classroom-practice", "bonus_type": "first_completion", "source_ref": "delivery-1",
+	})
+	resp, err := http.Post(ts.URL+"/accounts/acc_1/vouchers", "application/json", bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	list, err := svc.List(context.Background(), "acc_1")
+	if err != nil || len(list) != 1 {
+		t.Fatalf("list = %v, %v", list, err)
+	}
+	if list[0].Channel != "classroom-practice" || list[0].BonusType != "first_completion" || list[0].SourceRef != "delivery-1" {
+		t.Fatalf("metadata = %+v", list[0])
+	}
+}

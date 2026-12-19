@@ -29,6 +29,6 @@
 
 ### Added（课堂消费与实践领券，规划中）
 
-- [ ] 商品与定价：provider T1 落地后新增 `products` 查询/管理命令，`orders create` 支持 `--product-id` 由服务端取价（不再要求客户端传金额）
-- [ ] 代金券发放元数据：`vouchers issue` 支持发行渠道/奖励类型/业务关联参数（与 provider 发券字段同步），沿用 `--batch-no` 幂等
+- [x] 商品与定价：新增 `products list|get|put` 命令，`orders create` 支持 `--product-id` 并可省略金额，由服务端取价
+- [x] 代金券发放元数据：`vouchers issue` 支持 `--channel` / `--bonus-type` / `--source-ref` / `--note`，沿用 `--batch-no` 幂等
 - [ ] 实践发券脚本样例：按交付单批量发券的 `--json` 用法与验收说明（批次号规范与 qtclass provider 一致）

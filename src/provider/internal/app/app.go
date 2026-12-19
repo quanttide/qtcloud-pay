@@ -24,6 +24,8 @@ import (
 	coupongorm "github.com/quanttide/qtcloud-pay/src/provider/internal/coupon/gorm"
 	"github.com/quanttide/qtcloud-pay/src/provider/internal/order"
 	ordergorm "github.com/quanttide/qtcloud-pay/src/provider/internal/order/gorm"
+	"github.com/quanttide/qtcloud-pay/src/provider/internal/product"
+	productgorm "github.com/quanttide/qtcloud-pay/src/provider/internal/product/gorm"
 	"github.com/quanttide/qtcloud-pay/src/provider/internal/reconciliation"
 	"github.com/quanttide/qtcloud-pay/src/provider/internal/security"
 	"github.com/quanttide/qtcloud-pay/src/provider/internal/transaction"
@@ -53,6 +55,7 @@ func Open(driver, dsn string) (*gorm.DB, error) {
 		&account.Account{}, &transaction.Transaction{},
 		&coupon.Coupon{}, &voucher.Voucher{}, &voucher.PricingRuleSet{},
 		&order.Order{}, &billing.BillingRule{}, &transfer.VoucherTransfer{},
+		&product.Product{},
 	); err != nil {
 		return nil, err
 	}
@@ -94,7 +97,8 @@ func BuildMux(db *gorm.DB, channelName, adminToken string) (*http.ServeMux, erro
 	couponSvc := coupon.NewService(db, coupongorm.NewCouponRepo(), txSvc)
 	voucherSvc := voucher.NewService(db, vouchergorm.NewVoucherRepo(), txSvc)
 	billingSvc := billing.NewService(billinggorm.NewBillingRuleRepo())
-	orderSvc := order.NewService(db, ordergorm.NewOrderRepo(), accSvc, couponSvc, voucherSvc, billingSvc, txSvc)
+	productSvc := product.NewService(db, productgorm.NewProductRepo())
+	orderSvc := order.NewService(db, ordergorm.NewOrderRepo(), accSvc, couponSvc, voucherSvc, billingSvc, txSvc, productSvc)
 	transferSvc := transfer.NewService(db, transfergorm.NewTransferRepo(), accSvc, voucherSvc, txSvc)
 	reconSvc := reconciliation.NewService(db, accSvc, txSvc)
 
@@ -103,6 +107,7 @@ func BuildMux(db *gorm.DB, channelName, adminToken string) (*http.ServeMux, erro
 	account.NewHandler(accSvc, adminToken).Register(mux)
 	coupon.NewHandler(couponSvc).Register(mux)
 	voucher.NewHandlerWithAdmin(voucherSvc, adminToken).Register(mux)
+	product.NewHandler(productSvc).Register(mux)
 	order.NewHandler(orderSvc).Register(mux)
 	transfer.NewHandler(transferSvc).Register(mux)
 	reconciliation.NewHandler(reconSvc).Register(mux)

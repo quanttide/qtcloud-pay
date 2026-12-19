@@ -6,6 +6,7 @@ import '../models/account.dart';
 import '../models/coupon.dart';
 import '../models/order.dart';
 import '../models/pricing_rule_set.dart';
+import '../models/product.dart';
 import '../models/reconciliation.dart';
 import '../models/ledger_entry.dart';
 import '../models/voucher.dart';
@@ -103,6 +104,11 @@ class PayApi {
       resp = switch (method) {
         'GET' => await _client.get(uri, headers: _headers()),
         'POST' => await _client.post(
+          uri,
+          headers: _headers(json: true),
+          body: jsonEncode(body ?? {}),
+        ),
+        'PUT' => await _client.put(
           uri,
           headers: _headers(json: true),
           body: jsonEncode(body ?? {}),
@@ -265,6 +271,9 @@ class PayApi {
     required int count,
     required String batchNo,
     String? note,
+    String? channel,
+    String? bonusType,
+    String? sourceRef,
   }) async {
     final data = await _request(
       'POST',
@@ -277,6 +286,9 @@ class PayApi {
         'count': count,
         'batch_no': batchNo,
         'note': ?note,
+        'channel': ?channel,
+        'bonus_type': ?bonusType,
+        'source_ref': ?sourceRef,
       },
     );
     return IssueResult.fromJson(data);
@@ -296,6 +308,43 @@ class PayApi {
     return (data['rule_sets'] as List? ?? [])
         .map((e) => PricingRuleSet.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  // ---------- 商品目录（课堂消费定价） ----------
+
+  /// GET /products 商品目录列表。
+  Future<List<Product>> listProducts() async {
+    final data = await _request('GET', '/products');
+    return (data['products'] as List? ?? [])
+        .map((e) => Product.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// GET /products/{id} 查询商品。
+  Future<Product> getProduct(String id) async {
+    final data = await _request('GET', '/products/${Uri.encodeComponent(id)}');
+    return Product.fromJson(data);
+  }
+
+  /// PUT /products/{id} 幂等录入或更新商品。
+  Future<Product> upsertProduct({
+    required String id,
+    String name = '',
+    required String scope,
+    required int amount, // 分
+    bool? active,
+  }) async {
+    final data = await _request(
+      'PUT',
+      '/products/${Uri.encodeComponent(id)}',
+      body: {
+        'name': name,
+        'scope': scope,
+        'amount': {'amount': amount, 'currency': 'CNY'},
+        'active': ?active,
+      },
+    );
+    return Product.fromJson(data);
   }
 
   // ---------- 订单与结算（M3） ----------

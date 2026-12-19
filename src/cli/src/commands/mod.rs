@@ -4,6 +4,7 @@ pub mod coupons;
 pub mod milestone;
 pub mod orders;
 pub mod pay;
+pub mod products;
 pub mod recharges;
 pub mod reconcile;
 pub mod status;
@@ -60,6 +61,7 @@ async fn dispatch(ctx: Ctx, command: Command) -> Result<(), CliError> {
         Command::Coupons(args) => coupons::run(&ctx, args).await,
         Command::Vouchers(args) => vouchers::run(&ctx, args).await,
         Command::Orders(args) => orders::run(&ctx, args).await,
+        Command::Products(args) => products::run(&ctx, args).await,
         Command::Pay(args) => pay::run(&ctx, args).await,
         Command::Reconcile(args) => reconcile::run(&ctx, args).await,
         Command::Config(args) => config::run(&ctx, args).await,

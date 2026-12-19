@@ -2,7 +2,7 @@
 
 按版本组织，只列直接需要落实到代码的事项。权威路线图见[域级路线图](../../../../../../data/roadmap/platform/provider.md)。
 
-当前版本线：`0.1.0`（已发布至 `0.1.0-alpha.18`）。**全部待办归 `0.1.0`**，不再单列 v0.2.0。
+当前版本线：`0.1.0`（已发布至 `0.1.0-alpha.19`）。**全部待办归 `0.1.0`**，不再单列 v0.2.0。
 服务身份依赖：qtcloud-auth `0.1.5`（patch）提供服务账号与 `client_credentials`；本仓在 `0.1.0` 内切换服务 token 验签并下线静态 `SERVICE_TOKEN`。
 
 ## 已交付基础
@@ -38,7 +38,7 @@
 
 ### Added — 能力补齐（原 v0.2.0 计划）
 
-- [ ] **T1** 方案下发：商品目录——新模型 `Product`（id、scope、定价）与下发/管理 API
+- [x] **T1** 方案下发：商品目录——新模型 `Product`（id、scope、定价）与下发/管理 API
 - [ ] **T2** 方案下发：计费规则管理 API——`BillingRule` 表已有（priority/condition），补 CRUD 端点
 - [ ] **T3** 方案下发：券策略参数化——`billing.Calculate` 硬编码的力度选择/抵扣顺序改为规则驱动
 - [ ] **T4** 账本上报：结算报表——`reconciliation` 扩展按账期/账户的结算报表端点（回给商务云）
@@ -49,8 +49,8 @@
 
 课堂消费 = 课时/课程按次扣费（余额 + 券/代金券结算）；实践领券 = 任务交付验收通过后向学员账户发放代金券。两者复用账本核心既有能力，补下面缺口。
 
-- [ ] 课堂消费定价权威：T1 商品目录覆盖课堂产品（课程/课时 → `Product`，`scope=course`），`POST /orders` 按 `product_id` 取服务端价目并拒绝客户端任意 `amount`（与 T1 / 「订单定价权威」联动）
-- [ ] 实践交付发券契约：代金券发放 API 增加发放来源/奖励类型元数据（如 `channel` / `bonus_type` / `source_ref`，向后兼容），继续以 `batch_no` 幂等；确认服务账号 `provider` 角色 `voucher:write` 可用于按交付自动发券并补集成测试
+- [x] 课堂消费定价权威：T1 商品目录覆盖课堂产品（课程/课时 → `Product`，`scope=course`），`POST /orders` 按 `product_id` 取服务端价目并拒绝客户端任意 `amount`（与 T1 / 「订单定价权威」联动）
+- [x] 实践交付发券契约：代金券发放 API 增加发放来源/奖励类型元数据（`channel` / `bonus_type` / `source_ref`，向后兼容），继续以 `batch_no` 幂等；确认服务账号 `provider` 角色 `voucher:write` 可用于按交付自动发券并补测试
 - [ ] 课堂消费实践验收：扩展 `internal/itest/qtclass_test.go` 覆盖按课时/商品结算、幂等重放、余额不足回滚、优惠券/代金券/余额混合抵扣；验收「学一节扣一节」
 - [ ] 订单列表查询：新增按账户/业务/时间分页的订单查询端点（当前只有 `GET /orders/{id}`），供课堂消费记录与 Studio 运营查账使用
 - [ ] 渠道在线支付前置（按需）：若课堂消费走微信/支付宝在线支付或在线充值，F3（回调路由）+ T5（回调自动入账）+ F2/F4/F5/F6 为上线前置；余额记账模式不依赖，接入文档写明
@@ -68,7 +68,7 @@
 
 - [ ] 契约收口：补齐并冻结 qtclass 接入所需文档与验收样例（账户查建、只读钱包、订单/支付、回调、错误码、金额单位、幂等键、服务身份与服务 token）
 - [x] 账户查建幂等：按 `customer_id = sub` 提供稳定的查询/创建口径（`POST /customers/{customer_id}/account`，并发创建不产生重复账户）
-- [ ] 订单定价权威：`POST /orders` 按 `product_id` 从服务端商品价目取价校验，不接受客户端任意 `amount`（与 T1 联动）
+- [x] 订单定价权威：`POST /orders` 按 `product_id` 从服务端商品价目取价校验，不接受客户端任意 `amount`（与 T1 联动）
 - [x] 服务身份与权限：下线 `SERVICE_TOKEN` 静态凭据，改由 qtcloud-auth 服务账号 `client_credentials` 签发的短期服务 JWT 映射 `provider` 最小权限角色；`X-Admin-Token` 仅服务端使用且 fail-closed
 - [ ] 服务 token 联调：qtclass provider 以 `QTCLOUD_PAY_API_BASE` + `client_credentials` 调通钱包/订单/发券与对账只读
 - [ ] 课堂场景验收：扩展 `internal/itest/qtclass_test.go` 至真实渠道回调入账、属主读取、服务身份与服务 token 与对账链路

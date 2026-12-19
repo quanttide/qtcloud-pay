@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [0.1.0-alpha.19] - 2026-12-19
+
+### Added
+
+- 商品目录：新增 `Product`（id / name / scope / amount / active）与 `GET /products`、`GET /products/{id}`、`PUT /products/{id}`；`provider` 角色可读商品目录
+- 订单服务端定价：`POST /orders` 携带 `product_id` 时按商品目录取价，客户端金额可省略；传入金额与商品价不一致返回 400；兼容未登记商品的历史调用
+- 代金券发放元数据：`POST /accounts/{id}/vouchers` 增加 `channel` / `bonus_type` / `source_ref` 可选字段并在查询响应返回，支持实践交付发券的来源与奖励类型记录
+
 ## [0.1.0-alpha.18] - 2026-12-19
 
 ### Removed

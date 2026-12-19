@@ -39,6 +39,9 @@ type IssueRequest struct {
 	Count     int
 	BatchNo   string
 	Note      string
+	Channel   string
+	BonusType string
+	SourceRef string
 }
 
 // Service 代金券服务。
@@ -390,6 +393,9 @@ func buildVouchers(req *IssueRequest) []*Voucher {
 			ProductID: req.ProductID,
 			ExpiresAt: req.ExpiresAt,
 			Status:    StatusIssued,
+			Channel:   req.Channel,
+			BonusType: req.BonusType,
+			SourceRef: req.SourceRef,
 		})
 	}
 	return vouchers

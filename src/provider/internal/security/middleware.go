@@ -216,6 +216,8 @@ var routeRules = []routeRule{
 	{method: http.MethodGet, prefix: "/orders/", permission: PermOrderRead},
 	{method: http.MethodPost, prefix: "/reconcile/", permission: PermReconcileWrite},
 	{method: http.MethodGet, prefix: "/reconcile/", permission: PermReconcileRead},
+	{method: http.MethodGet, prefix: "/products", permission: PermRuleRead},
+	{method: http.MethodPut, prefix: "/products", permission: PermRuleWrite},
 	{method: http.MethodGet, prefix: "/admin/voucher-pricing-rules", permission: PermRuleRead},
 	{method: http.MethodPut, prefix: "/admin/voucher-pricing-rules", permission: PermRuleWrite},
 	{method: http.MethodGet, prefix: "/admin/security/", permission: PermSecurityAdmin},

@@ -44,5 +44,6 @@ pub struct CreateOrderRequest {
     pub product_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
-    pub amount: Money,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amount: Option<Money>,
 }

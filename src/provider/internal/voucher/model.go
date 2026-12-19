@@ -30,6 +30,9 @@ type Voucher struct {
 	Status    string     `gorm:"size:16" json:"status"`
 	UsedAt    *time.Time `json:"used_at,omitempty"`
 	OrderID   string     `gorm:"size:64" json:"order_id,omitempty"`
+	Channel   string     `gorm:"size:64" json:"channel,omitempty"`
+	BonusType string     `gorm:"size:64" json:"bonus_type,omitempty"`
+	SourceRef string     `gorm:"size:128" json:"source_ref,omitempty"`
 	CreatedAt time.Time  `json:"created_at"`
 }
 

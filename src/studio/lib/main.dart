@@ -7,6 +7,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/delivery_screen.dart';
 import 'screens/order_list_screen.dart';
 import 'screens/payments_screen.dart';
+import 'screens/products_screen.dart';
 import 'screens/reconcile_screen.dart';
 import 'screens/transaction_screen.dart';
 import 'services/pay_api.dart';
@@ -111,6 +112,11 @@ class _HomeShellState extends State<HomeShell> {
           selectedIcon: Icons.fact_check,
           label: '对账',
         ),
+        (
+          icon: Icons.inventory_2_outlined,
+          selectedIcon: Icons.inventory_2,
+          label: '商品',
+        ),
       ];
 
   void _navigate(int index) {
@@ -200,6 +206,8 @@ class _HomeShellState extends State<HomeShell> {
         return PaymentsScreen(api: widget.api);
       case 7:
         return ReconcileScreen(api: widget.api);
+      case 8:
+        return ProductsScreen(api: widget.api);
       default:
         return DashboardScreen(onNavigate: _navigate);
     }

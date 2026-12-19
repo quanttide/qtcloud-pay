@@ -21,6 +21,12 @@ pub struct Voucher {
     #[serde(default)]
     pub order_id: Option<String>,
     #[serde(default)]
+    pub channel: Option<String>,
+    #[serde(default)]
+    pub bonus_type: Option<String>,
+    #[serde(default)]
+    pub source_ref: Option<String>,
+    #[serde(default)]
     pub created_at: String,
 }
 
@@ -37,6 +43,12 @@ pub struct IssueVoucherRequest {
     pub batch_no: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bonus_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_ref: Option<String>,
 }
 
 /// 发放代金券结果。

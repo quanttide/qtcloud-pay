@@ -74,6 +74,6 @@ func InitialRolePermissions() map[string][]string {
 		RoleAdmin:    {PermissionAll},
 		RoleOperator: {PermAccountRead, PermAccountWrite, PermCouponWrite, PermVoucherWrite, PermTransferRead, PermTransferWrite, PermTransferReview, PermTransferRefund, PermOrderRead, PermOrderWrite, PermReconcileRead, PermReconcileWrite, PermRuleRead, PermRuleWrite, PermChannelPay, PermChannelQuery, PermChannelRefund},
 		RoleViewer:   {PermAccountRead, PermTransferRead, PermOrderRead, PermReconcileRead, PermRuleRead, PermChannelQuery},
-		RoleProvider: {PermAccountRead, PermAccountWrite, PermOrderRead, PermOrderWrite, PermCouponWrite, PermVoucherWrite, PermChannelPay, PermChannelQuery, PermReconcileRead},
+		RoleProvider: {PermAccountRead, PermAccountWrite, PermOrderRead, PermOrderWrite, PermCouponWrite, PermVoucherWrite, PermRuleRead, PermChannelPay, PermChannelQuery, PermReconcileRead},
 	}
 }

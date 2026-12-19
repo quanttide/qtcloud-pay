@@ -57,6 +57,9 @@ pub enum Command {
     /// 订单结算与查询
     Orders(OrdersArgs),
 
+    /// 商品目录（课堂/数据/云服务权威定价）
+    Products(ProductsArgs),
+
     /// 支付渠道：发起支付 / 查询 / 退款
     Pay(PayArgs),
 
@@ -191,6 +194,7 @@ pub struct VouchersArgs {
     pub action: VouchersAction,
 }
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Subcommand)]
 pub enum VouchersAction {
     /// 发放代金券（幂等键 = 发放批次号）
@@ -214,6 +218,18 @@ pub enum VouchersAction {
         /// 发放批次号（幂等键，必填）
         #[arg(long)]
         batch_no: String,
+        /// 发放渠道（如 classroom-practice）
+        #[arg(long)]
+        channel: Option<String>,
+        /// 奖励类型（如 first_completion / output_assessment）
+        #[arg(long)]
+        bonus_type: Option<String>,
+        /// 业务来源引用（如任务交付单号）
+        #[arg(long)]
+        source_ref: Option<String>,
+        /// 备注
+        #[arg(long)]
+        note: Option<String>,
     },
     /// 查询代金券
     List { account_id: String },
@@ -238,18 +254,48 @@ pub enum OrdersAction {
         /// 商品 id
         #[arg(long)]
         product_id: Option<String>,
-        /// 业务范围
+        /// 业务范围（传 product_id 时可省略，由服务端按商品定价）
         #[arg(long)]
         scope: Option<String>,
-        /// 订单金额（元）
+        /// 订单金额（元；传 product_id 时可省略，服务端按商品定价）
         #[arg(long)]
-        amount: String,
+        amount: Option<String>,
         /// 订单号（幂等键，必填）
         #[arg(long)]
         order_no: String,
     },
     /// 查询订单与结算明细
     Get { order_id: String },
+}
+
+#[derive(Debug, Args)]
+pub struct ProductsArgs {
+    #[command(subcommand)]
+    pub action: ProductsAction,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ProductsAction {
+    /// 列出商品目录
+    List,
+    /// 查询商品
+    Get { product_id: String },
+    /// 幂等录入或更新商品（PUT /products/{id}）
+    Put {
+        product_id: String,
+        /// 商品名称
+        #[arg(long, default_value = "")]
+        name: String,
+        /// 业务范围：course / data / cloud
+        #[arg(long)]
+        scope: String,
+        /// 价格（元）
+        #[arg(long)]
+        amount: String,
+        /// 停用该商品
+        #[arg(long, default_value_t = false)]
+        inactive: bool,
+    },
 }
 
 #[derive(Debug, Args)]

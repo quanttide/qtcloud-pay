@@ -1,6 +1,6 @@
 [package]
 name = "qtcloud-pay-cli"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 edition = "2021"
 description = "量潮支付账本核心命令行工作台（qtcloud-pay CLI）"
 license = "Apache-2.0"

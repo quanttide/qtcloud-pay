@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-alpha.2] - 2026-12-19
+
+### Added
+
+- 新增「商品」页与 API：列出/录入商品目录（PUT `/products/{id}`），维护课堂/数据/云服务权威定价
+- 发券 API 支持 `channel` / `bonus_type` / `source_ref` 元数据，供实践交付发券使用
+
 ## [0.1.0-alpha.1] - 2026-12-19
 
 - 登录接入 qtcloud-auth（账号密码换取访问 JWT），401 回登录页、退出清除登录态

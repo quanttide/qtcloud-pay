@@ -3,6 +3,7 @@ pub mod channel;
 pub mod coupons;
 pub mod error;
 pub mod orders;
+pub mod products;
 pub mod reconciliation;
 
 pub use error::ApiError;
@@ -70,7 +71,9 @@ impl Client {
             return Ok(resp);
         }
         let _ = last_401;
-        Err(ApiError::Auth("服务 token 刷新后仍被拒绝（401）".to_string()))
+        Err(ApiError::Auth(
+            "服务 token 刷新后仍被拒绝（401）".to_string(),
+        ))
     }
 
     pub(crate) async fn get<T: DeserializeOwned>(
@@ -78,7 +81,9 @@ impl Client {
         path: &str,
         query: Option<&[(&str, String)]>,
     ) -> Result<T, ApiError> {
-        let resp = self.request(reqwest::Method::GET, path, query, None).await?;
+        let resp = self
+            .request(reqwest::Method::GET, path, query, None)
+            .await?;
         parse(resp).await
     }
 
@@ -90,6 +95,18 @@ impl Client {
             return Err(map_error_body(status, &body));
         }
         Ok(body)
+    }
+
+    pub(crate) async fn put<T: DeserializeOwned, B: serde::Serialize>(
+        &self,
+        path: &str,
+        body: &B,
+    ) -> Result<T, ApiError> {
+        let value = serde_json::to_value(body).map_err(ApiError::Decode)?;
+        let resp = self
+            .request(reqwest::Method::PUT, path, None, Some(&value))
+            .await?;
+        parse(resp).await
     }
 
     pub(crate) async fn post<T: DeserializeOwned, B: serde::Serialize>(
@@ -127,10 +144,7 @@ fn map_error_body(status: reqwest::StatusCode, body: &str) -> ApiError {
         error: None,
         message: None,
     });
-    let code = err
-        .error
-        .or(err.code)
-        .unwrap_or_else(|| status.to_string());
+    let code = err.error.or(err.code).unwrap_or_else(|| status.to_string());
     let message = err.message.unwrap_or_else(|| body.to_string());
     if status == reqwest::StatusCode::FORBIDDEN {
         return ApiError::Forbidden {

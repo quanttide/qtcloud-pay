@@ -19,6 +19,10 @@ pub async fn run(ctx: &Ctx, args: VouchersArgs) -> Result<(), CliError> {
             expires_at,
             count,
             batch_no,
+            channel,
+            bonus_type,
+            source_ref,
+            note,
         } => {
             issue(
                 ctx,
@@ -29,6 +33,10 @@ pub async fn run(ctx: &Ctx, args: VouchersArgs) -> Result<(), CliError> {
                 expires_at.as_deref(),
                 count,
                 &batch_no,
+                channel.as_deref(),
+                bonus_type.as_deref(),
+                source_ref.as_deref(),
+                note.as_deref(),
             )
             .await
         }
@@ -46,6 +54,10 @@ async fn issue(
     expires_at: Option<&str>,
     count: i32,
     batch_no: &str,
+    channel: Option<&str>,
+    bonus_type: Option<&str>,
+    source_ref: Option<&str>,
+    note: Option<&str>,
 ) -> Result<(), CliError> {
     if batch_no.trim().is_empty() {
         return Err(CliError::Usage(
@@ -84,7 +96,10 @@ async fn issue(
                 expires_at,
                 count,
                 batch_no: batch_no.trim().to_string(),
-                note: None,
+                note: note.map(str::to_string),
+                channel: channel.map(str::to_string),
+                bonus_type: bonus_type.map(str::to_string),
+                source_ref: source_ref.map(str::to_string),
             },
         )
         .await?;
@@ -93,7 +108,10 @@ async fn issue(
     }
     println!("✔ 代金券已发放（批次 {}）", result.batch_no);
     println!("账户\t{}", result.account_id);
-    println!("面值\t{}", money::format_cents_colored(amount_cents, true, ctx.color));
+    println!(
+        "面值\t{}",
+        money::format_cents_colored(amount_cents, true, ctx.color)
+    );
     println!("张数\t{}", result.count);
     Ok(())
 }

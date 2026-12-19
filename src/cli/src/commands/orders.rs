@@ -25,7 +25,7 @@ pub async fn run(ctx: &Ctx, args: OrdersArgs) -> Result<(), CliError> {
                 &customer_id,
                 product_id.as_deref(),
                 scope.as_deref(),
-                &amount,
+                amount.as_deref(),
                 &order_no,
             )
             .await
@@ -41,12 +41,23 @@ async fn create(
     customer_id: &str,
     product_id: Option<&str>,
     scope: Option<&str>,
-    amount: &str,
+    amount: Option<&str>,
     order_no: &str,
 ) -> Result<(), CliError> {
-    let amount_cents = money::parse_yuan_to_cents(amount).map_err(CliError::Usage)?;
-    if amount_cents <= 0 {
-        return Err(CliError::Usage("订单金额必须大于 0".to_string()));
+    let amount = match amount {
+        Some(raw) => {
+            let cents = money::parse_yuan_to_cents(raw).map_err(CliError::Usage)?;
+            if cents <= 0 {
+                return Err(CliError::Usage("订单金额必须大于 0".to_string()));
+            }
+            Some(Money::cny(cents))
+        }
+        None => None,
+    };
+    if amount.is_none() && product_id.is_none() {
+        return Err(CliError::Usage(
+            "订单金额（--amount）与商品（--product-id）至少填一项".to_string(),
+        ));
     }
     if order_no.trim().is_empty() {
         return Err(CliError::Usage(
@@ -61,7 +72,7 @@ async fn create(
             account_id: account.to_string(),
             product_id: product_id.map(str::to_string),
             scope: scope.map(str::to_string),
-            amount: Money::cny(amount_cents),
+            amount,
         })
         .await?;
     if ctx.json {

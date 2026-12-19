@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0-alpha.2] - 2026-12-19
+
+### Added
+
+- 新增 `products list|get|put` 命令组，对接服务端商品目录（课堂/数据/云服务权威定价）
+- `orders create` 支持 `--product-id` 且可省略 `--amount`（由服务端按商品取价）
+- `vouchers issue` 支持 `--channel` / `--bonus-type` / `--source-ref` / `--note`，用于实践交付发券来源记录
+
 ## [0.1.0-alpha.1] - 2026-12-19
 
 - 认证接入：支持用户 JWT（`--token` / `QTCLOUD_PAY_TOKEN`）与 qtcloud-auth 服务账号（`QTCLOUD_AUTH_CLIENT_ID` / `QTCLOUD_AUTH_CLIENT_SECRET`，`client_credentials` 换取、缓存与过期刷新，401 重试一次）；`QTCLOUD_PAY_ADMIN_TOKEN` 仅显式配置时发送 `X-Admin-Token`；不再发送 `X-Service-Token`，移除静态 `SERVICE_TOKEN`

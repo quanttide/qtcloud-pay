@@ -50,6 +50,9 @@ func (h *Handler) handleIssue(w http.ResponseWriter, r *http.Request) {
 		Count     int          `json:"count"`
 		BatchNo   string       `json:"batch_no"`
 		Note      string       `json:"note"`
+		Channel   string       `json:"channel"`
+		BonusType string       `json:"bonus_type"`
+		SourceRef string       `json:"source_ref"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpapi.WriteError(w, http.StatusBadRequest, "invalid request body")
@@ -64,6 +67,9 @@ func (h *Handler) handleIssue(w http.ResponseWriter, r *http.Request) {
 		Count:     req.Count,
 		BatchNo:   req.BatchNo,
 		Note:      req.Note,
+		Channel:   req.Channel,
+		BonusType: req.BonusType,
+		SourceRef: req.SourceRef,
 	})
 	if err != nil {
 		httpapi.WriteServiceError(w, err, errMapper)
@@ -87,6 +93,9 @@ type voucherDTO struct {
 	Status    string       `json:"status"`
 	UsedAt    *time.Time   `json:"used_at,omitempty"`
 	OrderID   string       `json:"order_id,omitempty"`
+	Channel   string       `json:"channel,omitempty"`
+	BonusType string       `json:"bonus_type,omitempty"`
+	SourceRef string       `json:"source_ref,omitempty"`
 	CreatedAt time.Time    `json:"created_at"`
 }
 
@@ -94,7 +103,9 @@ func toVoucherDTO(v Voucher) voucherDTO {
 	return voucherDTO{
 		ID: v.ID, AccountID: v.AccountID, Amount: money.New(v.Amount, money.CNY),
 		Scope: v.Scope, ProductID: v.ProductID, ExpiresAt: v.ExpiresAt,
-		Status: v.Status, UsedAt: v.UsedAt, OrderID: v.OrderID, CreatedAt: v.CreatedAt,
+		Status: v.Status, UsedAt: v.UsedAt, OrderID: v.OrderID,
+		Channel: v.Channel, BonusType: v.BonusType, SourceRef: v.SourceRef,
+		CreatedAt: v.CreatedAt,
 	}
 }
 
