@@ -2,6 +2,8 @@
 
 量潮支付账本核心命令行工作台（Rust，命令 `qtcloud-pay`）：账户 / 充值 / 券 / 代金券 / 订单 / 对账的命令行封装。当前版本线 `0.1.0`（未发布），**全部待办归 `0.1.0`**。
 
+目标版本：`cli/v0.1.0`（首次发布，预发布可先发 `cli/v0.1.0-alpha.1`），与 provider `0.1.0` 同版验收。
+
 服务身份依赖：qtcloud-auth `0.1.5` 提供的服务账号与 `client_credentials`，以及用户登录 JWT；pay 侧不再接受静态 `SERVICE_TOKEN` / `X-Service-Token`。
 
 ## [0.1.0] — 客户端接入（规划中）

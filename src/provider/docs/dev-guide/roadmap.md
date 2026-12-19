@@ -47,6 +47,8 @@
 
 ### 客户端接入（studio / cli）
 
+目标版本：`src/cli` `cli/v0.1.0`、`src/studio` `studio/v0.1.0`（首次发布，与 provider `0.1.0` 同版验收；可先发 `cli/v0.1.0-alpha.1` / `studio/v0.1.0-alpha.1`）。
+
 - [ ] 客户端鉴权适配：核对用户 JWT 的 `sub` 与角色（auth claims / pay 权限表）可驱动 Studio / CLI 的运营操作（`admin` / `operator` / `viewer` 权限映射）；补齐缺失的角色映射或初始化文档；`X-Admin-Token` 保留为服务端紧急运维通道，不向 Studio / CLI 分发
 - [ ] 身份隔离：Studio / CLI 只使用用户 JWT 或显式运维 token，不复用 `scope=pay:provider` 服务账号调用管理 / 运营接口；同步文档与测试
 - [ ] 客户端接口核对：确认 Studio / CLI 所需账户查建与钱包、流水、券 / 代金券、订单、支付 / 查询、退款、对账端点均经 `/qtcloud-pay` 网关可达，错误码与 `Idempotency-Key` 口径写入 API 文档
